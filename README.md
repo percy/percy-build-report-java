@@ -123,5 +123,8 @@ Releasing is described in [RELEASING.md](RELEASING.md).
   "Safari · iPhone 16 · iOS 18"), a per-device table in the Missing view and the device count per OS in the build
   details. Checked against real Automate builds on a desktop browser, an iPhone and an Android phone. The link back to
   the Automate session is not in the report.
+- "View in Percy" in a snapshot opens that snapshot in the new dashboard (the link carries the dashboard's filter code;
+  without it the dashboard opens the first snapshot). For Percy on Automate builds it also selects the device. Unchanged
+  snapshots are not in the dashboard's default list, so they link to the build.
 - "Approved by" names are not shown: the API exposes only the build-level approval time.
 - Very large builds produce large reports: the data grows with snapshots x browsers.

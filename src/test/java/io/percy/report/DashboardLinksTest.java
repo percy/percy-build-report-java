@@ -21,9 +21,18 @@ class DashboardLinksTest {
   }
 
   @Test
+  void appPercyBuildsGoToTheNewAppDashboard() {
+    String app = "https://percy.io/test/app/karthick-app-4acbcdd9/builds/55930298";
+    assertEquals("https://dashboard.percy.io/app/projects/karthick-app-4acbcdd9/builds/55930298?org=test",
+        DashboardLinks.build(app));
+    assertEquals("https://dashboard.percy.io/app/projects/karthick-app-4acbcdd9/builds/55930298?snapshotId=7&org=test",
+        DashboardLinks.snapshot(app, "7"));
+  }
+
+  @Test
   void unexpectedShapesPassThrough() {
-    String app = "https://percy.io/org/app/proj/builds/9";
-    assertEquals(app, DashboardLinks.build(app));
+    String other = "https://percy.io/org/other/proj/builds/9";
+    assertEquals(other, DashboardLinks.build(other));
     assertNull(DashboardLinks.build(null));
     assertEquals("not a url", DashboardLinks.build("not a url"));
   }

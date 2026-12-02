@@ -283,7 +283,52 @@ final class ReportBuilder {
         screenshotImage(cmp, "base-screenshot", included),
         screenshotImage(cmp, "head-screenshot", included),
         image(included.get("images:" + Json.str(cmp, "relationships", "diff-image", "data", "id"))),
-        changes);
+        changes,
+        viewFilter(Json.str(cmp, "relationships", "browser", "data", "id"), asLongOr(Json.get(a, "width"), 0), tag,
+            Json.str(cmp, "relationships", "comparison-tag", "data", "id")));
+  }
+
+  /**
+   * The new dashboard opens a snapshot from a link only when the link also carries its filter code ("f"); without it
+   * the dashboard falls back to the first snapshot. This builds the code that selects exactly this screenshot, in the
+   * same shape the dashboard writes itself: web builds filter by browser id and width, Percy on Automate builds by OS,
+   * device, browser, orientation, resolution and comparison tag, and App Percy builds by comparison tag alone.
+   * The result is already URL-encoded.
+   */
+  static String viewFilter(String browserId, long width, Map<String, Object> tag, String tagId) {
+    String bi = "";
+    String ws = String.valueOf(width);
+    String os = "";
+    String dn = "";
+    String ab = "";
+    String or = "";
+    String rs = "";
+    String ct = "";
+    if (tag != null && tagId != null) {
+      ct = tagId;
+      String browserName = Json.str(tag, "attributes", "browser-name");
+      if (browserName == null) {
+        ws = ""; // App Percy: the dashboard selects by comparison tag alone
+      } else {
+        String osName = Json.str(tag, "attributes", "os-name");
+        String osVersion = Json.str(tag, "attributes", "os-version");
+        os = osName == null ? "" : osName + (osVersion == null ? "" : ":" + osVersion);
+        dn = nullToEmpty(Json.str(tag, "attributes", "name"));
+        String browserVersion = Json.str(tag, "attributes", "browser-version");
+        ab = browserName + (browserVersion == null ? "" : ":" + browserVersion);
+        or = nullToEmpty(Json.str(tag, "attributes", "orientation"));
+        rs = nullToEmpty(Json.str(tag, "attributes", "resolution"));
+      }
+    } else {
+      bi = nullToEmpty(browserId);
+    }
+    String f = "c:ch|sc:ur,cr,ap|bi:" + bi + "|ws:" + ws + "|g:sd|os:" + os + "|dn:" + dn + "|ab:" + ab + "|or:" + or
+        + "|rs:" + rs + "|tcc:|tci:0|dt:default|ct:" + ct + "|v:oh|ai:true";
+    return java.net.URLEncoder.encode(f, java.nio.charset.StandardCharsets.UTF_8);
+  }
+
+  private static String nullToEmpty(String s) {
+    return s == null ? "" : s;
   }
 
   private static boolean isDesktopOs(String osName) {

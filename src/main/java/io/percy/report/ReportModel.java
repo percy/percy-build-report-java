@@ -56,9 +56,11 @@ final class ReportModel {
   /**
    * {@code osName}, {@code os} ("Windows 11") and {@code device} are only set for Percy on Automate builds.
    * {@code device} is the device name of a mobile configuration; desktop configurations have none.
+   * {@code viewFilter} is the dashboard's filter code that selects exactly this screenshot (see ReportBuilder).
    */
   record ComparisonView(String id, String browser, String browserVersion, String osName, String os, String device,
-      long width, String state, Double diffRatio, Image base, Image head, Image diff, List<Change> changes) {
+      long width, String state, Double diffRatio, Image base, Image head, Image diff, List<Change> changes,
+      String viewFilter) {
     boolean isDesktop() {
       return device == null;
     }
@@ -96,6 +98,7 @@ final class ReportModel {
         list.add(c.toMap());
       }
       m.put("changes", list);
+      m.put("viewFilter", viewFilter);
       return m;
     }
   }

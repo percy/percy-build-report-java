@@ -98,9 +98,34 @@ class ReportBuilderTest {
   }
 
   @Test
+  void dashboardFilterCodesSelectTheScreenshotForWebAutomateAndAppBuilds() {
+    // web: browser id and width
+    String web = model().snapshots.get(0).comparisons().get(0).viewFilter();
+    assertTrue(web.startsWith("c%3Ach%7Csc%3Aur%2Ccr%2Cap%7Cbi%3A"), web);
+    assertTrue(web.matches(".*%7Cbi%3A\\d+%7Cws%3A\\d+%7C.*"), web);
+
+    // Percy on Automate: OS, device, browser, orientation, resolution and comparison tag
+    ReportBuilder auto = new ReportBuilder(fixture("automate-devices-build.json"));
+    auto.addSnapshotPage(fixture("automate-devices-snapshots-page.json"));
+    ReportModel am = auto.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    String iphone = am.snapshots.get(0).comparisons().stream().filter(c -> "iPhone 15".equals(c.device()))
+        .findFirst().orElseThrow().viewFilter();
+    assertTrue(iphone.contains("%7Cos%3AiOS%3A17%7Cdn%3AiPhone+15%7Cab%3Asafari%3AiPhone+15%7Cor%3Aportrait"), iphone);
+    assertTrue(iphone.matches(".*%7Cct%3A\\d+%7C.*"), iphone);
+
+    // App Percy: the comparison tag alone
+    ReportBuilder app = new ReportBuilder(fixture("app-percy-build.json"));
+    app.addSnapshotPage(fixture("app-percy-snapshots-page.json"));
+    ReportModel pm = app.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    String appFilter = pm.snapshots.get(0).comparisons().get(0).viewFilter();
+    assertTrue(appFilter.contains("%7Cws%3A%7Cg%3Asd%7Cos%3A%7Cdn%3A%7Cab%3A%7C"), appFilter);
+    assertTrue(appFilter.matches(".*%7Cct%3A\\d+%7C.*"), appFilter);
+  }
+
+  @Test
   void mobileConfigurationsAreLabelledByDeviceNotWidth() {
     ReportModel.ComparisonView c = new ReportModel.ComparisonView("1", "Safari", "18", "iOS", "iOS 18", "iPhone 16",
-        393, "finished", 0.1, null, null, null, List.of());
+        393, "finished", 0.1, null, null, null, List.of(), null);
     assertEquals("Safari · iPhone 16 · iOS 18", c.environment());
     assertEquals(false, c.isDesktop());
   }

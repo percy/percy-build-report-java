@@ -343,17 +343,20 @@ function deviceCounts(){
 function verdict(cls,icon,title,text){return '<section class="verdict v-'+cls+'"><div class="ic" aria-hidden="true">'+esc(icon)+'</div><div><h1>'+esc(title)+'</h1><p>'+text+'</p></div></section>';}
 function kv(k,v,raw){return v?'<dt>'+esc(k)+'</dt><dd>'+(raw?v:esc(v))+'</dd>':'';}
 
+/** The dashboard opens the snapshot, on the selected browser, width or device, only when its filter code is in the link. */
+function viewUrl(s,c){return c&&c.viewFilter&&s.dashboardUrl?s.dashboardUrl+'&si='+s.id+'&f='+c.viewFilter:s.dashboardUrl;}
 function snapHtml(s){
   var h='<div class="head"><h1>'+esc(s.name)+'</h1>';
   if(s.status==='new') h+='<span class="flag new">New</span>';
   if(s.bug) h+='<span class="flag bug">Potential bug</span>';
-  h+=reviewFlag(s)+'<span style="flex:1"></span>'+link(s.dashboardUrl,'View in Percy')
+  h+=reviewFlag(s)+'<span style="flex:1"></span>'+'\u0001VIEW\u0001'
     +'<button class="btn" data-nav="-1">&uarr; Prev</button><button class="btn" data-nav="1">Next &darr;</button></div>';
-  if(s.status==='unchanged') return h+'<section class="card">Matches the baseline in all '+s.comparisons.length+' screenshots. The report does not include images for unchanged snapshots.</section>';
+  if(s.status==='unchanged') return h.replace('\u0001VIEW\u0001',link(s.dashboardUrl,'View in Percy'))+'<section class="card">Matches the baseline in all '+s.comparisons.length+' screenshots. The report does not include images for unchanged snapshots.</section>';
   var tabs=s.tabs.length?s.tabs:s.comparisons;
   var idx=0; if(state.env){for(var i=0;i<tabs.length;i++){if(tabs[i].environment===state.env){idx=i;break;}}}
   state.tabIdx=idx; state.curTabs=tabs;
   var c=tabs[idx];
+  h=h.replace('\u0001VIEW\u0001',link(viewUrl(s,c),'View in Percy'));
   if(!c) return h+'<section class="card">No screenshots were recorded for this snapshot.</section>';
   if(AUTO) h+=deviceSwitcher(tabs,idx);
   else if(tabs.length<=10) h+='<div class="tabs" role="tablist" aria-label="Browser and width">'+tabs.map(function(t,i){return '<button class="chip" role="tab" data-tab="'+i+'" aria-selected="'+(i===idx)+'">'+esc(t.environment)+(t.newOnDevice?' · new':(t.diffRatio?' · '+pct(t.diffRatio):''))+'</button>';}).join('')+'</div>';
