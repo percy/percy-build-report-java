@@ -151,7 +151,7 @@ final class ReportModel {
 
   record BuildInfo(String id, Long number, String branch, String type, String state, String reviewState,
       String reviewStateReason, String webUrl, String createdAt, String finishedAt, String approvedAt,
-      boolean partial, String failureReason) {
+      String approvedBy, boolean partial, String failureReason) {
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("id", id);
@@ -165,6 +165,7 @@ final class ReportModel {
       m.put("createdAt", createdAt);
       m.put("finishedAt", finishedAt);
       m.put("approvedAt", approvedAt);
+      m.put("approvedBy", approvedBy);
       m.put("partial", partial);
       m.put("failureReason", failureReason);
       return m;

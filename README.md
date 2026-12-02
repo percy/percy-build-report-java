@@ -126,5 +126,6 @@ Releasing is described in [RELEASING.md](RELEASING.md).
 - "View in Percy" in a snapshot opens that snapshot in the new dashboard (the link carries the dashboard's filter code;
   without it the dashboard opens the first snapshot). For Percy on Automate builds it also selects the device. Unchanged
   snapshots are not in the dashboard's default list, so they link to the build.
-- "Approved by" names are not shown: the API exposes only the build-level approval time.
+- Who approved is shown for the whole build ("Approved by <name> on <date>"). The Percy API does not say who approved an
+  individual snapshot, so snapshots only show that they were approved or auto-approved.
 - Very large builds produce large reports: the data grows with snapshots x browsers.

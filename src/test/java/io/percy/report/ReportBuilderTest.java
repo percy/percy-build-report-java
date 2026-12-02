@@ -123,6 +123,17 @@ class ReportBuilderTest {
   }
 
   @Test
+  void theBuildApproversNameComesFromTheIncludedUser() {
+    ReportBuilder b = new ReportBuilder(fixture("approved-build.json"));
+    b.addSnapshotPage(fixture("snapshots-page.json"));
+    ReportModel m = b.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    assertEquals("Ada Reviewer", m.build.approvedBy());
+    assertNotNull(m.build.approvedAt());
+    // a build nobody has approved has no approver
+    assertNull(model().build.approvedBy());
+  }
+
+  @Test
   void mobileConfigurationsAreLabelledByDeviceNotWidth() {
     ReportModel.ComparisonView c = new ReportModel.ComparisonView("1", "Safari", "18", "iOS", "iOS 18", "iPhone 16",
         393, "finished", 0.1, null, null, null, List.of(), null);

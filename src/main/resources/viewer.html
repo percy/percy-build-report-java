@@ -318,14 +318,14 @@ function summaryHtml(){
   if(B.state==='failed') h+=verdict('crit','!','Build failed',esc(B.failureReason||'Percy reported that this build failed.'));
   else if(S.changed===0) h+=verdict('ok','✓','No visual changes','Every snapshot matches its baseline.');
   else if(S.changesRequested>0) h+=verdict('crit','!','Changes requested on '+plural(S.changesRequested,'snapshot'),'Review the changes in Percy.');
-  else if(S.unreviewed===0) h+=verdict('ok','✓','All '+S.changed+' changes approved',B.approvedAt?'Approved on '+esc(when(B.approvedAt))+'.':'');
+  else if(S.unreviewed===0) h+=verdict('ok','✓','All '+S.changed+' changes approved',B.approvedAt?'Approved'+(B.approvedBy?' by '+esc(B.approvedBy):'')+' on '+esc(when(B.approvedAt))+'.':'');
   else if(S.approved>0) h+=verdict('warn','?',S.approved+' of '+S.changed+' changes reviewed',S.unreviewed+' still to review in Percy.');
   else h+=verdict('info',S.unreviewed,plural(S.unreviewed,'visual change')+' to review',(S.potentialBugs?plural(S.potentialBugs,'potential bug')+' flagged by Percy’s Visual Review Agent. ':'')+link(B.dashboardUrl||B.webUrl,'Review in Percy'));
   var path=(B.webUrl||'').split('/').filter(Boolean); var project=path.length>4?path[4]:'';
   var envs=R.environments.length>12?R.environments.length+' browser and width combinations':R.environments.join(', ');
   h+='<section class="card"><h2>Build details</h2><dl class="kv">'
     +kv('Project',project)+kv('Build',B.number!=null?'#'+B.number+' '+link(B.dashboardUrl||B.webUrl,'(open in Percy)'):'',true)
-    +kv('Branch',B.branch)+kv('State',B.state)+kv('Review status',(B.reviewState||'').replace(/_/g,' '))
+    +kv('Branch',B.branch)+kv('State',B.state)+kv('Review status',(B.reviewState||'').replace(/_/g,' '))+(B.approvedBy?kv('Approved by',B.approvedBy+(B.approvedAt?' on '+when(B.approvedAt):'')):'')
     +kv('Finished',when(B.finishedAt))+(AUTO?kv('Devices',deviceCounts()):kv('Browsers and widths',envs))+(B.partial?kv('Note','Partial build: removed snapshots are not listed.'):'')+'</dl></section>';
   var tiles=[['changed','Changed',CHANGED_ONLY],['new','New',S.new],['missing','Missing',S.missing+partial.length],['unchanged','Unchanged',S.unchanged]];
   if(S.failed) tiles.push(['failed','Failed',S.failed]);

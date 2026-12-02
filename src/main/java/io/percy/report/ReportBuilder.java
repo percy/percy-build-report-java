@@ -88,6 +88,20 @@ final class ReportBuilder {
 
   // ---------------------------------------------------------------- build + summary
 
+  /** The name of whoever approved the build (the API gives it for the whole build only, never per snapshot). */
+  private String approverName() {
+    String id = Json.str(buildResponse, "data", "relationships", "approved-by", "data", "id");
+    if (id == null) {
+      return null;
+    }
+    for (Object o : Json.list(buildResponse, "included")) {
+      if ("users".equals(Json.str(o, "type")) && id.equals(Json.str(o, "id"))) {
+        return Json.str(o, "attributes", "name");
+      }
+    }
+    return null;
+  }
+
   private ReportModel.BuildInfo buildInfo() {
     Map<String, Object> a = Json.obj(buildResponse, "data", "attributes");
     return new ReportModel.BuildInfo(
@@ -102,6 +116,7 @@ final class ReportBuilder {
         Json.str(a, "created-at"),
         Json.str(a, "finished-at"),
         Json.str(a, "approved-at"),
+        approverName(),
         Boolean.TRUE.equals(Json.get(a, "partial")),
         Json.str(a, "failure-reason"));
   }
