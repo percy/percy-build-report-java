@@ -1,0 +1,188 @@
+package io.percy.report;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class ReportBuilderTest {
+  static Map<String, Object> fixture(String name) {
+    try (InputStream in = ReportBuilderTest.class.getResourceAsStream("/fixtures/" + name)) {
+      return Json.obj(Json.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  static ReportModel model() {
+    ReportBuilder b = new ReportBuilder(fixture("build.json"));
+    b.addSnapshotPage(fixture("snapshots-page.json"));
+    return b.build(fixture("removed-snapshots.json"), Json.obj(Json.parse("{\"data\":[]}")));
+  }
+
+  private static ReportModel.SnapshotView snap(ReportModel m, String name) {
+    return m.snapshots.stream().filter(s -> name.equals(s.name())).findFirst().orElseThrow();
+  }
+
+  @Test
+  void automateBuildsTakeBrowserOsAndWidthFromTheComparisonTag() {
+    ReportBuilder b = new ReportBuilder(fixture("automate-build.json"));
+    b.addSnapshotPage(fixture("automate-snapshots-page.json"));
+    ReportModel m = b.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    assertEquals(4, m.snapshots.size());
+    assertEquals(List.of("Chrome [v155] · Windows 11 · 945px"), m.environments);
+    ReportModel.ComparisonView c = m.snapshots.get(0).comparisons().get(0);
+    assertEquals("Chrome", c.browser());
+    assertEquals("155", c.browserVersion());
+    assertEquals("Windows 11", c.os());
+    assertEquals("Windows", c.osName());
+    assertNull(c.device(), "a desktop configuration has no device name");
+    assertEquals(945, c.width());
+  }
+
+  @Test
+  void realDesktopAndMobileDevicesGetTheDashboardLabels() {
+    ReportBuilder b = new ReportBuilder(fixture("automate-devices-build.json"));
+    b.addSnapshotPage(fixture("automate-devices-snapshots-page.json"));
+    ReportModel m = b.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    assertEquals(List.of("Chrome [v158] \u00b7 Windows 11 \u00b7 945px", "Chrome \u00b7 Google Pixel 8 \u00b7 Android 14",
+        "Safari \u00b7 iPhone 15 \u00b7 iOS 17"), m.environments);
+    for (ReportModel.ComparisonView c : m.snapshots.get(0).comparisons()) {
+      if (c.device() != null) {
+        assertNull(c.browserVersion(), "Percy puts the device name in browser-version; it is not a browser version");
+      }
+    }
+  }
+
+  @Test
+  void mobileConfigurationsAreLabelledByDeviceNotWidth() {
+    ReportModel.ComparisonView c = new ReportModel.ComparisonView("1", "Safari", "18", "iOS", "iOS 18", "iPhone 16",
+        393, "finished", 0.1, null, null, null, List.of());
+    assertEquals("Safari · iPhone 16 · iOS 18", c.environment());
+    assertEquals(false, c.isDesktop());
+  }
+
+  @Test
+  void webBuildsKeepTheirBrowserAndWidthLabel() {
+    for (ReportModel.SnapshotView s : model().snapshots) {
+      s.comparisons().forEach(c -> assertNull(c.os()));
+    }
+    assertTrue(model().environments.get(0).matches("[A-Za-z ]+ \\d+"), model().environments.get(0));
+  }
+
+  @Test
+  void classifiesSnapshotsLikeTheDashboard() {
+    ReportModel m = model();
+    assertEquals(5, m.snapshots.size());
+    assertEquals(ReportModel.CHANGED, snap(m, "/about.html").status());
+    assertEquals(ReportModel.UNCHANGED, snap(m, "/index.html").status());
+    assertEquals(ReportModel.UNCHANGED, snap(m, "/pricing.html").status());
+    assertEquals(ReportModel.NEW, snap(m, "/failing.html").status(), "head image but no baseline image");
+  }
+
+  @Test
+  void summaryComesFromPercysCountsAndMatchesOurOwn() {
+    ReportModel.Summary s = model().summary;
+    assertEquals(5, s.total());
+    assertEquals(3, s.unchanged());
+    assertEquals(2, s.unreviewed());
+    assertEquals(0, s.approved());
+    assertEquals(2, s.changed(), "changed = unreviewed + approved + changes requested");
+    assertEquals(1, s.newCount());
+    assertEquals(2, s.missing(), "removed-snapshots has two entries");
+    assertEquals(0, s.failed());
+  }
+
+  @Test
+  void derivedCountsAgreeWithServerCounts() {
+    // Drop the server counts: the numbers we derive ourselves must come out the same.
+    Map<String, Object> build = fixture("build.json");
+    build.remove("meta");
+    ReportBuilder b = new ReportBuilder(build);
+    b.addSnapshotPage(fixture("snapshots-page.json"));
+    ReportModel.Summary derived = b.build(fixture("removed-snapshots.json"), Json.obj(Json.parse("{\"data\":[]}"))).summary;
+    ReportModel.Summary server = model().summary;
+    assertEquals(server.unchanged(), derived.unchanged());
+    assertEquals(server.unreviewed(), derived.unreviewed());
+    assertEquals(server.changed(), derived.changed());
+  }
+
+  @Test
+  void comparisonsCarryBrowsersWidthsAndImages() {
+    ReportModel m = model();
+    assertEquals(List.of("Chrome 375", "Chrome 1280", "Edge 375", "Edge 1280", "Firefox 375", "Firefox 1280",
+        "Safari 375", "Safari 1280"), m.environments);
+    ReportModel.ComparisonView c = snap(m, "/about.html").comparisons().get(0);
+    assertEquals("Chrome", c.browser());
+    assertNotNull(c.base());
+    assertNotNull(c.head());
+    assertNotNull(c.diff());
+    assertTrue(c.head().url().startsWith("https://images.percy.io/"));
+    assertNull(snap(m, "/index.html").comparisons().get(0).diff(), "no diff image when nothing changed");
+    assertNull(snap(m, "/failing.html").comparisons().get(0).base());
+  }
+
+  @Test
+  void aiDescriptionsAreCarriedOver() {
+    ReportModel.SnapshotView about = snap(model(), "/about.html");
+    assertTrue(about.changeCount() > 0);
+    ReportModel.Change change = about.comparisons().stream().flatMap(c -> c.changes().stream()).findFirst().get();
+    assertNotNull(change.title());
+    assertNotNull(change.description());
+    assertNotNull(change.type());
+    assertEquals(10, model().summary.aiChanges());
+    assertEquals(0, model().summary.potentialBugs());
+  }
+
+  @Test
+  void missingNamesComeFromRemovedSnapshots() {
+    ReportModel m = model();
+    assertEquals(List.of("/contact.html", "/faq.html"),
+        m.missing.stream().map(ReportModel.NamedSnapshot::name).toList());
+  }
+
+  @Test
+  void findsSnapshotsMissingFromOneBrowserOrWidth() {
+    Map<String, Object> page = fixture("snapshots-page.json");
+    // Remove one comparison from the second snapshot, as if that browser never reported it.
+    List<Object> refs = Json.list(page, "data", 1, "relationships", "comparisons", "data");
+    String removedId = Json.str(refs.remove(0), "id");
+
+    ReportBuilder b = new ReportBuilder(fixture("build.json"));
+    b.addSnapshotPage(page);
+    ReportModel m = b.build(fixture("removed-snapshots.json"), Json.obj(Json.parse("{\"data\":[]}")));
+
+    ReportModel.SnapshotView s = m.snapshots.get(1);
+    assertEquals(1, s.missingIn().size());
+    String label = Json.str(Json.list(page, "included").stream()
+        .filter(o -> "comparisons".equals(Json.str(o, "type")) && removedId.equals(Json.str(o, "id")))
+        .findFirst().get(), "id");
+    assertEquals(removedId, label);
+    assertTrue(m.environments.contains(s.missingIn().get(0)));
+    assertTrue(m.snapshots.get(0).missingIn().isEmpty());
+  }
+
+  @Test
+  void reviewMapping() {
+    assertEquals(ReportModel.REVIEW_APPROVED, ReportBuilder.reviewOf("approved", "user_approved"));
+    assertEquals(ReportModel.REVIEW_AUTO_APPROVED, ReportBuilder.reviewOf("approved", "auto_approved_branch"));
+    assertEquals(ReportModel.REVIEW_CHANGES_REQUESTED,
+        ReportBuilder.reviewOf("changes_requested", "user_requested_changes"));
+    assertEquals(ReportModel.REVIEW_NONE, ReportBuilder.reviewOf("approved", "no_diffs"));
+    assertEquals(ReportModel.REVIEW_UNREVIEWED, ReportBuilder.reviewOf("unreviewed", "unreviewed_comparisons"));
+  }
+
+  @Test
+  void modelSerialisesToJsonAndBack() {
+    String json = Json.write(model().toMap());
+    assertEquals("55865707", Json.str(Json.parse(json), "build", "id"));
+    assertEquals(5, Json.list(Json.parse(json), "snapshots").size());
+  }
+}

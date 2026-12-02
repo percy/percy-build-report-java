@@ -1,0 +1,10 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Never commit tokens or generated reports (reports can contain customer screenshots)
+.env
+*.env
+percy-report/
+percy-report.zip
