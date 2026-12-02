@@ -11,12 +11,21 @@ Percy CLI, no other downloads.
 ## Quick start
 
 ```sh
-export PERCY_TOKEN=<read-only or full-access project token>
-java -jar percy-build-report-java.jar <build-id>                     # folder: ./percy-report/index.html
-java -jar percy-build-report-java.jar <build-id> --zip               # one offline ZIP with the images
+java -jar percy-build-report-java.jar --token <read-only or full-access project token> --build-id <build-id>
+java -jar percy-build-report-java.jar --token <token> --build-id <build-id> --zip     # one offline ZIP with the images
 ```
 
 Find the build ID in the build's URL in Percy (`.../builds/<build-id>`).
+
+The token can also come from the `PERCY_TOKEN` environment variable, and the build ID can be the first argument.
+These are equivalent:
+
+```sh
+PERCY_TOKEN=<token> java -jar percy-build-report-java.jar <build-id>
+```
+
+In a pipeline, prefer `PERCY_TOKEN` from a secret variable: a token given with `--token` can be seen in the machine's
+process list. `--token` wins over `PERCY_TOKEN` when both are set.
 
 ### Which token
 
@@ -27,13 +36,15 @@ Use the project's **read-only** token (Project settings > Token > Read-only), or
 
 | Option | What it does |
 | --- | --- |
+| `--token <token>` | The Percy project token (read-only or full-access). Default: the `PERCY_TOKEN` environment variable. |
+| `--build-id <id>` | The build ID. Default: the first argument. |
 | `--output <path>` | Where to write the report. Default `./percy-report`. With `--zip`, the ZIP is `<path>.zip`. |
 | `--zip` | Downloads the screenshots and writes **one ZIP** with the HTML, the JSON and the images. Works fully offline. |
 | `--bundle-images` | Downloads the screenshots into `<path>/images` and writes a folder instead of a ZIP. |
 | `--wait <minutes>` | How long to wait for a build that is still processing. Default 10. `0` means do not wait. |
 | `--version`, `--help` | |
 
-Environment: `PERCY_TOKEN` (required), `PERCY_API_URL` (optional, defaults to `https://percy.io/api/v1`).
+Environment: `PERCY_TOKEN` (when `--token` is not given), `PERCY_API_URL` (optional, defaults to `https://percy.io/api/v1`).
 
 **Images.** Without `--zip` or `--bundle-images` the report is a single HTML file whose screenshots load from
 Percy's CDN, so opening it needs internet access and the images stop loading when the build is deleted or ages out.

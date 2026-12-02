@@ -23,12 +23,20 @@ final class ReportCommand {
   static final int IMAGES_INCOMPLETE = 3;
 
   static final String USAGE_TEXT = String.join("\n",
-      "Usage: java -jar percy-build-report-java.jar <build-id> [options]",
+      "Usage: java -jar percy-build-report-java.jar --token <token> --build-id <build-id> [options]",
+      "       java -jar percy-build-report-java.jar <build-id> [options]      (token from PERCY_TOKEN)",
       "",
       "Writes a standalone HTML report for a Percy build.",
       "",
+      "Required:",
+      "  --build-id <id>   The Percy build ID (the number at the end of the build's URL). May also be given as the",
+      "                    first argument.",
+      "  --token <token>   Percy project token with read access (read-only or full-access). If omitted, the",
+      "                    PERCY_TOKEN environment variable is used. In CI prefer PERCY_TOKEN from a secret variable:",
+      "                    a token on the command line can be seen in process lists.",
+      "",
       "Environment:",
-      "  PERCY_TOKEN      Percy project token with read access (read-only or full-access). Required.",
+      "  PERCY_TOKEN      Percy project token, used when --token is not given.",
       "  PERCY_API_URL    Percy API base URL (default: " + PercyClient.DEFAULT_BASE_URL + ")",
       "",
       "Options:",
@@ -42,8 +50,15 @@ final class ReportCommand {
       "",
       "Exit codes: 0 done, 1 error, 2 bad usage, 3 report written but some images could not be downloaded.");
 
-  record Options(String buildId, String output, boolean zip, boolean bundleImages, int waitMinutes,
-      boolean help, boolean version) {}
+  record Options(String buildId, String token, String output, boolean zip, boolean bundleImages, int waitMinutes,
+      boolean help, boolean version) {
+    /** The token must never end up in a log line, so it is left out. */
+    @Override
+    public String toString() {
+      return "Options[buildId=" + buildId + ", output=" + output + ", zip=" + zip + ", bundleImages=" + bundleImages
+          + ", waitMinutes=" + waitMinutes + "]";
+    }
+  }
 
   private ReportCommand() {}
 
@@ -51,6 +66,7 @@ final class ReportCommand {
 
   static Options parse(String[] args) {
     String buildId = null;
+    String token = null;
     String output = "percy-report";
     boolean zip = false;
     boolean bundle = false;
@@ -77,6 +93,25 @@ final class ReportCommand {
           break;
         case "--bundle-images":
           bundle = true;
+          break;
+        case "--token":
+        case "-t":
+          token = inlineValue != null ? inlineValue : i + 1 < args.length ? args[++i] : null;
+          if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("--token needs a value");
+          }
+          token = token.trim();
+          break;
+        case "--build-id":
+        case "-b":
+          String id = inlineValue != null ? inlineValue : i + 1 < args.length ? args[++i] : null;
+          if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("--build-id needs a build ID");
+          }
+          if (buildId != null && !buildId.equals(id.trim())) {
+            throw new IllegalArgumentException("Only one build ID can be given");
+          }
+          buildId = id.trim();
           break;
         case "--output":
         case "-o":
@@ -106,7 +141,7 @@ final class ReportCommand {
           if (a.startsWith("-")) {
             throw new IllegalArgumentException("Unknown option: " + a);
           }
-          if (buildId != null) {
+          if (buildId != null && !buildId.equals(a)) {
             throw new IllegalArgumentException("Only one build ID can be given");
           }
           buildId = a;
@@ -118,7 +153,7 @@ final class ReportCommand {
       }
       PercyClient.requireId(buildId);
     }
-    return new Options(buildId, output, zip, bundle, wait, help, version);
+    return new Options(buildId, token, output, zip, bundle, wait, help, version);
   }
 
   // ---------------------------------------------------------------- run
@@ -143,9 +178,10 @@ final class ReportCommand {
       return OK;
     }
 
-    String token = env.get("PERCY_TOKEN");
+    String token = opts.token() != null ? opts.token() : env.get("PERCY_TOKEN");
     if (token == null || token.isBlank()) {
-      err.println("Error: PERCY_TOKEN is not set. Use a read-only or full-access project token.");
+      err.println("Error: a Percy token is required. Pass --token <token> or set PERCY_TOKEN "
+          + "(a read-only or full-access project token).");
       return USAGE;
     }
 

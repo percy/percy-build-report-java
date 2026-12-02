@@ -186,6 +186,8 @@ var byKey = {};
 snaps.forEach(function(s){
   s.key='s:'+s.id;
   s.tabs = s.status==='new' ? s.comparisons.filter(function(c){return c.head;}) : s.comparisons.filter(function(c){return c.changed;});
+  s.newDev = s.comparisons.filter(function(c){return c.newOnDevice;}).length;
+  s.diffCount = s.comparisons.filter(function(c){return c.changed && !c.newOnDevice;}).length;
   s.maxDiff = s.comparisons.reduce(function(m,c){return Math.max(m,c.diffRatio||0);},0);
   s.bug = s.comparisons.some(function(c){return c.changes.some(function(ch){return ch.potentialBug;});});
   s.search = ((s.name||'')+' '+(s.displayName||'')).toLowerCase();
@@ -289,7 +291,7 @@ function rowHtml(r,top){
   var it=r.it, cur=state.view===it.key;
   if(r.g==='changed'||r.g==='new'){
     var c=it.tabs[0], img=c&&(c.head), src=img?safeUrl(img.url):'';
-    var sub = it.status==='new' ? 'New · '+plural(it.tabs.length,'screenshot') : 'Changed in '+it.tabs.length+' of '+it.comparisons.length+' · largest diff '+pct(it.maxDiff);
+    var sub = it.status==='new' ? 'New · '+plural(it.tabs.length,'screenshot') : (it.diffCount ? 'Changed in '+it.diffCount+' of '+it.comparisons.length+' · largest diff '+pct(it.maxDiff) : 'No pixel changes')+(it.newDev ? ' · new on '+plural(it.newDev,AUTO?'device':'browser or width') : '');
     var rv = it.review==='approved'||it.review==='auto_approved'?' · Approved':it.review==='changes_requested'?' · Changes requested':'';
     return '<div class="row" '+st+'><button class="it" data-key="'+esc(it.key)+'" aria-current="'+cur+'"><span class="th" aria-hidden="true">'+(src?'<img loading="lazy" alt="" src="'+esc(src)+'">':'')+'</span><span class="tx"><span class="nm">'+esc(it.name)+'</span><span class="sub">'+esc(sub+rv)+'</span></span>'+(it.bug?'<span class="dot" title="Potential bug"></span>':'')+'</button></div>';
   }
@@ -354,16 +356,16 @@ function snapHtml(s){
   var c=tabs[idx];
   if(!c) return h+'<section class="card">No screenshots were recorded for this snapshot.</section>';
   if(AUTO) h+=deviceSwitcher(tabs,idx);
-  else if(tabs.length<=10) h+='<div class="tabs" role="tablist" aria-label="Browser and width">'+tabs.map(function(t,i){return '<button class="chip" role="tab" data-tab="'+i+'" aria-selected="'+(i===idx)+'">'+esc(t.environment)+(t.diffRatio?' · '+pct(t.diffRatio):'')+'</button>';}).join('')+'</div>';
-  else h+='<div class="tabs"><select data-tabsel aria-label="Browser and width">'+tabs.map(function(t,i){return '<option value="'+i+'"'+(i===idx?' selected':'')+'>'+esc(t.environment)+(t.diffRatio?' · '+pct(t.diffRatio):'')+' ('+(i+1)+' of '+tabs.length+')</option>';}).join('')+'</select></div>';
-  var isNew=s.status==='new', mode=isNew?'head':state.mode;
+  else if(tabs.length<=10) h+='<div class="tabs" role="tablist" aria-label="Browser and width">'+tabs.map(function(t,i){return '<button class="chip" role="tab" data-tab="'+i+'" aria-selected="'+(i===idx)+'">'+esc(t.environment)+(t.newOnDevice?' · new':(t.diffRatio?' · '+pct(t.diffRatio):''))+'</button>';}).join('')+'</div>';
+  else h+='<div class="tabs"><select data-tabsel aria-label="Browser and width">'+tabs.map(function(t,i){return '<option value="'+i+'"'+(i===idx?' selected':'')+'>'+esc(t.environment)+(t.newOnDevice?' · new':(t.diffRatio?' · '+pct(t.diffRatio):''))+' ('+(i+1)+' of '+tabs.length+')</option>';}).join('')+'</select></div>';
+  var isNew=s.status==='new'||!!c.newOnDevice, mode=isNew?'head':state.mode;
   h+='<div class="ctl">';
   if(!isNew){
     h+='<div class="seg" role="group" aria-label="View"><button data-mode="side" aria-pressed="'+(mode==='side')+'">Side by side</button><button data-mode="base" aria-pressed="'+(mode==='base')+'">Baseline</button><button data-mode="head" aria-pressed="'+(mode==='head')+'">Current</button></div>'
       +'<button class="sw" id="diffSw" role="switch" aria-checked="'+(state.overlay&&!!c.diff)+'"'+(c.diff?'':' disabled')+'><span class="trk" aria-hidden="true"></span>Diff overlay</button>';
     var same=s.comparisons.length-s.tabs.length;
     if(same>0) h+='<span style="color:var(--muted)">'+same+' of '+s.comparisons.length+' screenshots unchanged</span>';
-  } else h+='<span style="color:var(--muted)">New snapshot: no baseline to compare with.</span>';
+  } else h+='<span style="color:var(--muted)">'+(s.status==='new'?'New snapshot':'New on this '+(AUTO?'device':'browser or width'))+': no baseline to compare with.</span>';
   h+='</div>';
   h+=changesHtml(c);
   h+='<div class="panes">';
@@ -374,10 +376,10 @@ function snapHtml(s){
 function deviceSwitcher(tabs,idx){
   var c=tabs[idx];
   var h='<div class="dsw"><button class="btn" data-devtoggle aria-haspopup="listbox" aria-expanded="'+state.devOpen+'" aria-label="Choose device"><span class="lbl">'+esc(c.environment)+'</span>'
-    +'<span class="meta2">'+(c.diffRatio?pct(c.diffRatio)+' · ':'')+(idx+1)+' of '+tabs.length+'</span><span aria-hidden="true">&#9662;</span></button>';
+    +'<span class="meta2">'+(c.newOnDevice?'new · ':(c.diffRatio?pct(c.diffRatio)+' · ':''))+(idx+1)+' of '+tabs.length+'</span><span aria-hidden="true">&#9662;</span></button>';
   if(state.devOpen){
     h+='<div class="dpanel"><input data-devq type="search" placeholder="Search devices and browsers" aria-label="Search devices" value="'+esc(state.devQ)+'" autofocus><div class="dlist" role="listbox" aria-label="Devices and browsers">'
-      +tabs.map(function(t,i){return '<button class="drow" role="option" data-dev="'+i+'" aria-selected="'+(i===idx)+'"><span class="t1">'+esc(t.environment)+'</span><span class="t2">'+(t.diffRatio?pct(t.diffRatio):'')+'</span>'+(t.changed?'<span class="dot" title="Changed"></span>':'')+'</button>';}).join('')
+      +tabs.map(function(t,i){return '<button class="drow" role="option" data-dev="'+i+'" aria-selected="'+(i===idx)+'"><span class="t1">'+esc(t.environment)+'</span><span class="t2">'+(t.newOnDevice?'new':(t.diffRatio?pct(t.diffRatio):''))+'</span>'+(t.changed?'<span class="dot" title="Changed"></span>':'')+'</button>';}).join('')
       +'<div class="dnone" hidden>No device matches.</div></div></div>';
   }
   return h+'</div>';
@@ -410,11 +412,11 @@ function reviewFlag(s){
 }
 function removedHtml(r){return '<div class="head"><h1>'+esc(r.name)+'</h1><span class="flag warn">Missing</span></div><section class="card">This snapshot was in the baseline build but is not in this build. '+link(B.dashboardUrl||B.webUrl,'Open build in Percy')+'</section>';}
 function failedHtml(r){return '<div class="head"><h1>'+esc(r.name)+'</h1><span class="flag crit">Failed</span></div><section class="card">Percy could not render this snapshot. '+link(B.dashboardUrl||B.webUrl,'Open build in Percy')+'</section>';}
-function partialHtml(p){var s=p.snap;return '<div class="head"><h1>'+esc(s.name)+'</h1><span class="flag warn">Missing in some browsers</span><span style="flex:1"></span>'+link(s.dashboardUrl,'View in Percy')+'</div><section class="card"><p style="margin-top:0">This snapshot was captured in some browsers and widths but not in: <b>'+esc(s.missingIn.join(', '))+'</b>.</p><button class="btn" data-open="'+esc(s.key)+'">Open snapshot</button></section>';}
+function partialHtml(p){var s=p.snap;return '<div class="head"><h1>'+esc(s.name)+'</h1><span class="flag warn">Missing '+(AUTO?'on some devices':'in some browsers')+'</span><span style="flex:1"></span>'+link(s.dashboardUrl,'View in Percy')+'</div><section class="card"><p style="margin-top:0">This snapshot was captured '+(AUTO?'on some devices':'in some browsers and widths')+' but not '+(AUTO?'on':'in')+': <b>'+esc(s.missingIn.join(', '))+'</b>.</p><button class="btn" data-open="'+esc(s.key)+'">Open snapshot</button></section>';}
 function missingOverviewHtml(){
   var h='<div class="head"><h1>Missing</h1></div>';
   h+='<section class="card"><h2>Missing from this build ('+removed.length+')</h2>'+(removed.length?'<ul>'+removed.map(function(r){return '<li><a href="#" data-open="'+esc(r.key)+'">'+esc(r.name)+'</a></li>';}).join('')+'</ul>':'<p style="margin:0;color:var(--muted)">Nothing was removed compared with the baseline.</p>')+'</section>';
-  h+='<section class="card"><h2>Missing in some browsers or widths ('+partial.length+')</h2>'+(partial.length?'<ul>'+partial.map(function(p){return '<li><a href="#" data-open="'+esc(p.key)+'">'+esc(p.snap.name)+'</a> — '+esc(p.snap.missingIn.join(', '))+'</li>';}).join('')+'</ul>':'<p style="margin:0;color:var(--muted)">Every snapshot has a screenshot in every browser and width.</p>')+'</section>';
+  h+='<section class="card"><h2>Missing '+(AUTO?'on some devices':'in some browsers or widths')+' ('+partial.length+')</h2>'+(partial.length?'<ul>'+partial.map(function(p){return '<li><a href="#" data-open="'+esc(p.key)+'">'+esc(p.snap.name)+'</a> — '+esc(p.snap.missingIn.join(', '))+'</li>';}).join('')+'</ul>':'<p style="margin:0;color:var(--muted)">Every snapshot has a screenshot '+(AUTO?'on every device':'in every browser and width')+'.</p>')+'</section>';
   var counts={}; snaps.forEach(function(s){s.comparisons.forEach(function(c){counts[c.environment]=(counts[c.environment]||0)+1;});});
   if(AUTO) return h+deviceTableHtml();
   h+='<section class="card"><details><summary>Screenshots per browser and width</summary><table class="t"><thead><tr><th>Browser and width</th><th>Screenshots</th><th>Missing</th></tr></thead><tbody>'+R.environments.map(function(e){return '<tr><td>'+esc(e)+'</td><td>'+(counts[e]||0)+'</td><td>'+(snaps.length-(counts[e]||0))+'</td></tr>';}).join('')+'</tbody></table></details></section>';
@@ -425,7 +427,7 @@ function deviceTableHtml(){
   var by={}; Object.keys(envInfo).forEach(function(k){var e=envInfo[k]; (by[e.osName]=by[e.osName]||[]).push(e);});
   var rowsH=Object.keys(by).sort().map(function(o){
     return '<tr class="grp"><th colspan="7">'+esc(o)+' ('+by[o].length+')</th></tr>'+by[o].sort(function(a,b){return a.env.localeCompare(b.env,undefined,{numeric:true});}).map(function(e){
-      return '<tr><td>'+esc(e.device||'Desktop')+'</td><td>'+esc(e.browser+(e.version?' '+e.version:''))+'</td><td>'+esc(e.os||'')+'</td><td>'+(e.device?'':esc(e.width+'px'))+'</td><td>'+e.shots+'</td><td>'+e.changed+'</td><td>'+(snaps.length-e.shots)+'</td></tr>';}).join('');
+      return '<tr><td>'+esc(e.device||'Desktop')+'</td><td>'+(e.device&&e.browser===e.device?'\u2014':esc(e.browser+(e.version?' '+e.version:'')))+'</td><td>'+esc(e.os||'')+'</td><td>'+(e.device?'':esc(e.width+'px'))+'</td><td>'+e.shots+'</td><td>'+e.changed+'</td><td>'+(snaps.length-e.shots)+'</td></tr>';}).join('');
   }).join('');
   return '<section class="card"><details open><summary>Devices ('+Object.keys(envInfo).length+')</summary><table class="t"><thead><tr><th>Device</th><th>Browser</th><th>OS</th><th>Width</th><th>Screenshots</th><th>Changed</th><th>Missing</th></tr></thead><tbody>'+rowsH+'</tbody></table></details></section>';
 }

@@ -184,7 +184,7 @@ final class PercyClient {
     String message;
     switch (status) {
       case 401:
-        message = "Percy rejected the token (401). Check that PERCY_TOKEN is a valid project token.";
+        message = "Percy rejected the token (401). Check that the token (--token or PERCY_TOKEN) is a valid project token.";
         break;
       case 403:
         message = "Percy refused access (403). Use a read-only or full-access project token for this build's "

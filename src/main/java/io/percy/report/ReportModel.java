@@ -69,7 +69,8 @@ final class ReportModel {
         return browser + " " + width;
       }
       if (device != null) {
-        return browser + " · " + device + " · " + os;
+        // App Percy (native app) comparisons have no browser, so the browser falls back to the device name.
+        return browser.equals(device) ? device + " · " + os : browser + " · " + device + " · " + os;
       }
       String name = browserVersion == null ? browser : browser + " [v" + browserVersion + "]";
       return name + " · " + os + " · " + width + "px";

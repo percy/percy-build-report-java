@@ -204,10 +204,20 @@ class ReportCommandTest {
   }
 
   @Test
+  void tokenAndBuildIdCanBeGivenAsOptionsWithoutTheEnvironment() throws Exception {
+    serveBuild(200);
+    env.remove("PERCY_TOKEN");
+    Path dir = tmp.resolve("opts");
+    assertEquals(0, run("--token", "secret-test-token", "--build-id", "55865707", "--output", dir.toString()));
+    assertTrue(Files.exists(dir.resolve("index.html")));
+    assertFalse(out().contains("secret-test-token"), "the token is never printed");
+  }
+
+  @Test
   void missingTokenIsAUsageError() {
     env.remove("PERCY_TOKEN");
     assertEquals(ReportCommand.USAGE, run("55865707"));
-    assertTrue(err().contains("PERCY_TOKEN"));
+    assertTrue(err().contains("--token") && err().contains("PERCY_TOKEN"));
   }
 
   @Test

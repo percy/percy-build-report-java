@@ -44,8 +44,11 @@ final class ReportWriter {
       for (Object c : (List<Object>) snap.get("comparisons")) {
         Map<String, Object> cmp = (Map<String, Object>) c;
         boolean hasDiff = cmp.get("diff") != null;
-        boolean changed = ReportModel.NEW.equals(status) || (ReportModel.CHANGED.equals(status) && hasDiff);
+        // A screenshot with no baseline in a snapshot that has one elsewhere: a device or browser added to the run.
+        boolean newOnDevice = ReportModel.CHANGED.equals(status) && cmp.get("head") != null && cmp.get("base") == null;
+        boolean changed = ReportModel.NEW.equals(status) || (ReportModel.CHANGED.equals(status) && (hasDiff || newOnDevice));
         cmp.put("changed", changed);
+        cmp.put("newOnDevice", newOnDevice);
         if (!changed) {
           cmp.put("base", null);
           cmp.put("head", null);

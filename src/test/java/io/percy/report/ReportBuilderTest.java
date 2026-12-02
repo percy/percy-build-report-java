@@ -62,6 +62,42 @@ class ReportBuilderTest {
   }
 
   @Test
+  void appPercyDevicesHaveNoBrowserSoTheLabelIsDeviceAndOs() {
+    ReportBuilder b = new ReportBuilder(fixture("app-percy-build.json"));
+    b.addSnapshotPage(fixture("app-percy-snapshots-page.json"));
+    ReportModel m = b.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    assertEquals(6, m.snapshots.size());
+    assertEquals(List.of("Google Pixel 6 \u00b7 Android 12", "Samsung Galaxy S22 \u00b7 Android 12",
+        "iPhone 13 \u00b7 iOS 15", "iPhone 14 \u00b7 iOS 16"), m.environments);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void aDeviceAddedToTheRunIsFlaggedNewOnThatDevice() {
+    ReportBuilder b = new ReportBuilder(fixture("app-percy-build.json"));
+    b.addSnapshotPage(fixture("app-percy-snapshots-page.json"));
+    ReportModel m = b.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    Map<String, Object> report = ReportWriter.prepare(m, "now", "test", false);
+    int newOnDevice = 0;
+    int changedComparisons = 0;
+    for (Object s : (List<Object>) report.get("snapshots")) {
+      for (Object c : (List<Object>) ((Map<String, Object>) s).get("comparisons")) {
+        Map<String, Object> cmp = (Map<String, Object>) c;
+        if (Boolean.TRUE.equals(cmp.get("newOnDevice"))) {
+          newOnDevice++;
+          assertTrue(Boolean.TRUE.equals(cmp.get("changed")), "a new-on-device screenshot is listed as changed");
+          assertNotNull(cmp.get("head"), "and keeps its current screenshot");
+        }
+        if (Boolean.TRUE.equals(cmp.get("changed"))) {
+          changedComparisons++;
+        }
+      }
+    }
+    assertEquals(5, newOnDevice, "one device with no baseline in each of the five unreviewed snapshots");
+    assertTrue(changedComparisons >= 7, "five new-on-device plus the two real diffs on Home screen");
+  }
+
+  @Test
   void mobileConfigurationsAreLabelledByDeviceNotWidth() {
     ReportModel.ComparisonView c = new ReportModel.ComparisonView("1", "Safari", "18", "iOS", "iOS 18", "iPhone 16",
         393, "finished", 0.1, null, null, null, List.of());
