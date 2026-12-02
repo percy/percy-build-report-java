@@ -446,10 +446,15 @@ function step(d){
   var i=navKeys.indexOf(state.view); var n=i<0?(d>0?0:navKeys.length-1):Math.max(0,Math.min(navKeys.length-1,i+d));
   select(navKeys[n]);
 }
+/** A jump button or summary card opens its group: the first snapshot in the middle view, and the list scrolls to it. */
 function jump(g){
   if(g==='missing'){state.collapsed.missing=false;layout();show('missing');}
-  else if(g==='failed'){state.collapsed.failed=false;layout();}
   else {state.collapsed[g]=false;layout();}
+  if(g!=='missing'){
+    var first=null;
+    groupItems().forEach(function(x){if(x[0]===g&&x[2].length&&!first) first=x[2][0];});
+    if(first){select(first.key);return;}
+  }
   for(var k=0;k<rows.length;k++){if(rows[k].t==='gh'&&rows[k].g===g){$('list').scrollTop=offs[k];break;}}
   render();
 }
