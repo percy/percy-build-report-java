@@ -708,7 +708,7 @@ function renderMissItem(r){
       <div class="acts">${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">View in Percy</a>` : ''}${navBtns(n)}</div>
     </div>
     <section class="card sec"><p style="margin:0">${isB
-      ? `This snapshot has no screenshot ${cellWhere(r.c)}. It was captured ${POA ? 'on' : 'in'} ${AX.other(CELLS.length - r.others)}.`
+      ? `This snapshot has no screenshot ${esc(cellWhere(r.c))}. It was captured ${POA ? 'on' : 'in'} ${AX.other(CELLS.length - r.others)}.`
       : `This snapshot was in the baseline build${B.baseNumber != null ? ' #' + esc(B.baseNumber) : ''} but is not in this build. Check whether the test was removed on purpose.`}</p></section>`;
 }
 function renderUnchItem(name){
@@ -776,7 +776,7 @@ $('brandSub').textContent = `· ${PROJECT}${B.number != null ? ' #' + B.number :
 document.title = 'Percy build report' + (B.number != null ? ' - build ' + B.number : '');
 if (POA) {
   $('fl').classList.add('wrap'); $('fBrowser').setAttribute('aria-label', 'Device');
-  $('fBrowser').innerHTML = `<option value="">All devices and browsers (${CELLS.length})</option>` + OS_ORDER.filter(o => CELLS.some(c => c.os === o)).map(o => `<optgroup label="${o}">${CELLS.filter(c => c.os === o).map(c => { const r = rowParts(c); return `<option value="${esc(c.key)}">${esc(r.p + ' ' + r.s)}</option>`; }).join('')}</optgroup>`).join('');
+  $('fBrowser').innerHTML = `<option value="">All devices and browsers (${CELLS.length})</option>` + OS_ORDER.filter(o => CELLS.some(c => c.os === o)).map(o => `<optgroup label="${esc(o)}">${CELLS.filter(c => c.os === o).map(c => { const r = rowParts(c); return `<option value="${esc(c.key)}">${esc(r.p + ' ' + r.s)}</option>`; }).join('')}</optgroup>`).join('');
   $('kCell').textContent = 'Previous / next device';
 } else $('fBrowser').innerHTML = `<option value="">All browsers</option>` + BROWSERS.map(b => `<option>${b}</option>`).join('');
 $('ovBtn').addEventListener('click', () => { sel = {kind:'overview'}; renderSidebar(); renderMain(); $('main').scrollTop = 0; });
