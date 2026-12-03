@@ -1,12 +1,7 @@
 # Releasing
 
-A release is a **published GitHub Release**. Publishing it runs `.github/workflows/release.yml`, which does two things:
-
-1. **`attach-jar`** builds and tests the project and attaches `percy-build-report-java-<version>.jar` to the release,
-   so the JAR can be downloaded straight from GitHub.
-2. **`publish`** signs and publishes to Maven Central (`io.percy:percy-build-report-java`).
-
-Both jobs first check that the release tag equals the pom version (`v0.1.0` for `0.1.0`) and fail otherwise.
+A release is a **published GitHub Release**. Publishing it runs `.github/workflows/release.yml`, which signs and publishes
+to Maven Central (`io.percy:percy-build-report-java`). The job first checks that the release tag equals the pom version (`v0.1.0` for `0.1.0`) and fails otherwise.
 
 ## Steps
 
@@ -29,7 +24,7 @@ the same organization they may already be available as organization secrets.
 ## Notes
 
 - **Maven Central needs a public repository** (the pom's SCM and license links must resolve). While the repo is
-  private, only the `attach-jar` job is useful; the `publish` job will fail without the secrets, which is harmless.
+  private, the `publish` job fails without the secrets, which is harmless.
 - Source, Javadoc and GPG signing live in the `release` profile (`mvn deploy -Prelease`), so normal builds and CI do
   not need a GPG key.
 - Maven is pinned to 3.9.16 in the publish job: the runner's default (3.10.0) produces a bundle Central rejects.

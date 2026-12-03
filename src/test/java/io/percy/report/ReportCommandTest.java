@@ -214,6 +214,16 @@ class ReportCommandTest {
   }
 
   @Test
+  void anOutputLocationThatCannotBeWrittenFailsBeforeAnyWork() throws Exception {
+    serveBuild(200);
+    Path aFile = Files.writeString(tmp.resolve("not-a-folder"), "x");
+    // the parent of the output is a file, so no report can ever be written there
+    assertEquals(ReportCommand.ERROR, run("55865707", "--zip", "--output", aFile.resolve("sub").resolve("r").toString()));
+    assertTrue(err().contains("Cannot write the report"), err());
+    assertFalse(err().contains("Fetched"), "it stops before fetching snapshots");
+  }
+
+  @Test
   void missingTokenIsAUsageError() {
     env.remove("PERCY_TOKEN");
     assertEquals(ReportCommand.USAGE, run("55865707"));

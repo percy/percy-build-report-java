@@ -134,6 +134,42 @@ class ReportBuilderTest {
   }
 
   @Test
+  void theBuildCarriesItsCommitBaselineBuildAndStartTime() {
+    String json = "{\"data\":{\"id\":\"9\",\"attributes\":{\"build-number\":5,\"branch\":\"feature\",\"type\":\"automate\","
+        + "\"state\":\"finished\",\"cli-start-time\":\"2026-12-01T10:00:00.000Z\",\"created-at\":\"2026-12-01T10:00:05.000Z\","
+        + "\"finished-at\":\"2026-12-01T10:05:00.000Z\",\"web-url\":\"https://percy.io/o/web/p/builds/9\"},"
+        + "\"relationships\":{\"commit\":{\"data\":{\"type\":\"commits\",\"id\":\"c1\"}},"
+        + "\"base-build\":{\"data\":{\"type\":\"builds\",\"id\":\"4\"}}}},"
+        + "\"included\":[{\"type\":\"commits\",\"id\":\"c1\",\"attributes\":{\"sha\":\"a3f9c1e\",\"message\":\"Add banner\"}},"
+        + "{\"type\":\"builds\",\"id\":\"4\",\"attributes\":{\"build-number\":4,\"branch\":\"main\","
+        + "\"web-url\":\"https://percy.io/o/web/p/builds/4\"}}]}";
+    ReportModel m = new ReportBuilder(Json.obj(Json.parse(json)))
+        .build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
+    assertEquals("a3f9c1e", m.build.commitSha());
+    assertEquals("Add banner", m.build.commitMessage());
+    assertEquals(4L, m.build.baseNumber());
+    assertEquals("main", m.build.baseBranch());
+    assertEquals("https://percy.io/o/web/p/builds/4", m.build.baseWebUrl());
+    assertEquals("2026-12-01T10:00:00.000Z", m.build.startedAt(), "the CLI start time wins over the created time");
+    // the real web build in the fixtures has a baseline build but no commit, and the report copes with the gap
+    assertNull(model().build.commitSha());
+    assertEquals(77L, model().build.baseNumber());
+  }
+
+  @Test
+  void onlyWebBuildsHaveAPageAddress() {
+    assertTrue(model().snapshots.stream().anyMatch(s -> s.sourceUrl() != null), "web build");
+    ReportBuilder auto = new ReportBuilder(fixture("automate-devices-build.json"));
+    auto.addSnapshotPage(fixture("automate-devices-snapshots-page.json"));
+    assertTrue(auto.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")))
+        .snapshots.stream().allMatch(s -> s.sourceUrl() == null), "Percy on Automate has none");
+    ReportBuilder app = new ReportBuilder(fixture("app-percy-build.json"));
+    app.addSnapshotPage(fixture("app-percy-snapshots-page.json"));
+    assertTrue(app.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")))
+        .snapshots.stream().allMatch(s -> s.sourceUrl() == null), "App Percy has none");
+  }
+
+  @Test
   void mobileConfigurationsAreLabelledByDeviceNotWidth() {
     ReportModel.ComparisonView c = new ReportModel.ComparisonView("1", "Safari", "18", "iOS", "iOS 18", "iPhone 16",
         393, "finished", 0.1, null, null, null, List.of(), null);

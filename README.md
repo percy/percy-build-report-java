@@ -40,7 +40,7 @@ Use the project's **read-only** token (Project settings > Token > Read-only), or
 | `--build-id <id>` | The build ID. Default: the first argument. |
 | `--output <path>` | Where to write the report. Default `./percy-report`. With `--zip`, the ZIP is `<path>.zip`. |
 | `--zip` | Downloads the screenshots and writes **one ZIP** with the HTML, the JSON and the images. Works fully offline. |
-| `--bundle-images` | Downloads the screenshots into `<path>/images` and writes a folder instead of a ZIP. |
+| `--self-contained` | Downloads the screenshots into `<path>/images` and writes a folder instead of a ZIP. `--bundle-images` is the older name and does the same. |
 | `--wait <minutes>` | How long to wait for a build that is still processing. Default 10. `0` means do not wait. |
 | `--version`, `--help` | |
 
@@ -106,6 +106,24 @@ build summary on the right.
 - Keyboard: `↑ ↓` list, `d` diff overlay, `← →` baseline/current, `[ ]` browser/width, `/` search, `f` hide list, `?` help.
 
 The report does not approve or reject anything; it links to Percy for that.
+
+## Testing a build
+
+For QA, build the JAR from the branch you want to test and run it against any Percy build you can read:
+
+```sh
+mvn -B verify                       # needs Java 17+; writes target/percy-build-report-java-<version>.jar
+export PERCY_TOKEN=<read-only project token>
+java -jar target/percy-build-report-java-*.jar <build-id> --output ./report
+```
+
+Or share the built JAR file directly; it has no dependencies. Check one **web** build, one **Percy on Automate**
+build and one **App Percy** build: the summary cards, the Coverage view, the Missing view, a changed snapshot
+(side by side, diff overlay, device switcher) and the `--zip` output opened offline.
+
+Do not publish a GitHub pre-release to hand a JAR to QA: the release workflow runs on any published release,
+pre-releases included, and would publish to Maven Central. If a version name is needed, use a candidate such as
+`0.1.0-rc1` in a local build only.
 
 ## Build and test
 

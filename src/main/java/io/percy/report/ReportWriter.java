@@ -36,6 +36,7 @@ final class ReportWriter {
 
     Map<String, Object> build = (Map<String, Object>) report.get("build");
     build.put("dashboardUrl", DashboardLinks.build(webUrl));
+    build.put("baseDashboardUrl", DashboardLinks.build(model.build.baseWebUrl()));
 
     for (Object s : (List<Object>) report.get("snapshots")) {
       Map<String, Object> snap = (Map<String, Object>) s;

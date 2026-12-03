@@ -103,12 +103,13 @@ final class ReportModel {
     }
   }
 
-  record SnapshotView(String id, String name, String displayName, String status, String reviewState,
-      String reviewReason, String review, Double diffRatio, List<ComparisonView> comparisons,
+  /** {@code sourceUrl} is the address of the web page; only web builds have it. */
+  record SnapshotView(String id, String name, String displayName, String sourceUrl, String status,
+      String reviewState, String reviewReason, String review, Double diffRatio, List<ComparisonView> comparisons,
       List<String> missingIn) {
     SnapshotView withMissingIn(List<String> missing) {
-      return new SnapshotView(id, name, displayName, status, reviewState, reviewReason, review, diffRatio,
-          comparisons, missing);
+      return new SnapshotView(id, name, displayName, sourceUrl, status, reviewState, reviewReason, review,
+          diffRatio, comparisons, missing);
     }
 
     int changeCount() {
@@ -124,6 +125,7 @@ final class ReportModel {
       m.put("id", id);
       m.put("name", name);
       m.put("displayName", displayName);
+      m.put("sourceUrl", sourceUrl);
       m.put("status", status);
       m.put("reviewState", reviewState);
       m.put("reviewReason", reviewReason);
@@ -151,7 +153,8 @@ final class ReportModel {
 
   record BuildInfo(String id, Long number, String branch, String type, String state, String reviewState,
       String reviewStateReason, String webUrl, String createdAt, String finishedAt, String approvedAt,
-      String approvedBy, boolean partial, String failureReason) {
+      String approvedBy, String startedAt, String commitSha, String commitMessage, Long baseNumber,
+      String baseBranch, String baseWebUrl, boolean partial, String failureReason) {
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("id", id);
@@ -166,6 +169,12 @@ final class ReportModel {
       m.put("finishedAt", finishedAt);
       m.put("approvedAt", approvedAt);
       m.put("approvedBy", approvedBy);
+      m.put("startedAt", startedAt);
+      m.put("commitSha", commitSha);
+      m.put("commitMessage", commitMessage);
+      m.put("baseNumber", baseNumber);
+      m.put("baseBranch", baseBranch);
+      m.put("baseWebUrl", baseWebUrl);
       m.put("partial", partial);
       m.put("failureReason", failureReason);
       return m;

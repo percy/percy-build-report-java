@@ -61,7 +61,7 @@ final class PercyClient {
 
   /** Build attributes, relationships and the {@code meta.build_item_counts} summary. */
   Map<String, Object> getBuild(String buildId) {
-    return get("/builds/" + requireId(buildId) + "?include-metadata=1&include=approved-by");
+    return get("/builds/" + requireId(buildId) + "?include-metadata=1&include=approved-by,commit,base-build");
   }
 
   /**

@@ -56,6 +56,13 @@ class MainTest {
   }
 
   @Test
+  void selfContainedAndTheOlderBundleImagesNameDoTheSame() {
+    assertTrue(ReportCommand.parse(new String[] {"1", "--self-contained"}).bundleImages());
+    assertTrue(ReportCommand.parse(new String[] {"1", "--bundle-images"}).bundleImages());
+    assertFalse(ReportCommand.parse(new String[] {"1"}).bundleImages());
+  }
+
+  @Test
   void rejectsBadUsage() {
     for (String[] bad : new String[][] {{}, {"abc"}, {"1", "2"}, {"1", "--nope"}, {"1", "--output"},
         {"1", "--wait", "x"}, {"1", "--wait", "999"}}) {

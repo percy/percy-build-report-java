@@ -76,8 +76,9 @@ final class ReportBuilder {
       }
       ReportModel.SnapshotView withMissing = s.withMissingIn(missingIn);
       if (failedIds.contains(s.id()) && !ReportModel.FAILED.equals(s.status())) {
-        withMissing = new ReportModel.SnapshotView(s.id(), s.name(), s.displayName(), ReportModel.FAILED,
-            s.reviewState(), s.reviewReason(), s.review(), s.diffRatio(), s.comparisons(), missingIn);
+        withMissing = new ReportModel.SnapshotView(s.id(), s.name(), s.displayName(), s.sourceUrl(),
+            ReportModel.FAILED, s.reviewState(), s.reviewReason(), s.review(), s.diffRatio(), s.comparisons(),
+            missingIn);
       }
       finalSnapshots.add(withMissing);
     }
@@ -87,6 +88,37 @@ final class ReportBuilder {
   }
 
   // ---------------------------------------------------------------- build + summary
+
+  /** An attribute of an included resource, such as the commit or the baseline build; null when not included. */
+  private String includedAttr(String relationship, String type, String attribute) {
+    String id = Json.str(buildResponse, "data", "relationships", relationship, "data", "id");
+    if (id == null) {
+      return null;
+    }
+    for (Object o : Json.list(buildResponse, "included")) {
+      if (type.equals(Json.str(o, "type")) && id.equals(Json.str(o, "id"))) {
+        return Json.str(o, "attributes", attribute);
+      }
+    }
+    return null;
+  }
+
+  private String commitAttr(String attribute) {
+    return includedAttr("commit", "commits", attribute);
+  }
+
+  private String baseAttr(String attribute) {
+    return includedAttr("base-build", "builds", attribute);
+  }
+
+  private Long baseAttrLong(String attribute) {
+    String v = baseAttr(attribute);
+    try {
+      return v == null ? null : Long.valueOf(v);
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
 
   /** The name of whoever approved the build (the API gives it for the whole build only, never per snapshot). */
   private String approverName() {
@@ -117,6 +149,12 @@ final class ReportBuilder {
         Json.str(a, "finished-at"),
         Json.str(a, "approved-at"),
         approverName(),
+        firstNonNull(Json.str(a, "cli-start-time"), Json.str(a, "created-at")),
+        commitAttr("sha"),
+        commitAttr("message"),
+        baseAttrLong("build-number"),
+        baseAttr("branch"),
+        baseAttr("web-url"),
         Boolean.TRUE.equals(Json.get(a, "partial")),
         Json.str(a, "failure-reason"));
   }
@@ -197,6 +235,7 @@ final class ReportBuilder {
         Json.str(snap, "id"),
         Json.str(a, "name"),
         Json.str(a, "display-name"),
+        Json.str(a, "source-url"),
         statusOf(reviewState, reason, comparisons),
         reviewState,
         reason,

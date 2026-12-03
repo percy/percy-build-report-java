@@ -3,6 +3,7 @@ package io.percy.report;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,7 +44,8 @@ final class ReportCommand {
       "  --output <path>   Where to write the report (default: ./percy-report)",
       "  --zip             Download the images and write one ZIP (<path>.zip) holding the HTML and images,",
       "                    for use offline. Without this flag the report is a folder whose images load from Percy.",
-      "  --bundle-images   Download the images into <path>/images so the folder works offline (no ZIP).",
+      "  --self-contained  Download the images into <path>/images so the folder works offline (no ZIP).",
+      "                    (--bundle-images is the older name for the same option.) --zip turns this on.",
       "  --wait <minutes>  How long to wait for a build that is still processing (default: 10, 0 = don't wait)",
       "  --version         Print the version",
       "  --help            Show this help",
@@ -91,7 +93,8 @@ final class ReportCommand {
         case "--zip":
           zip = true;
           break;
-        case "--bundle-images":
+        case "--self-contained":
+        case "--bundle-images": // the older name for --self-contained
           bundle = true;
           break;
         case "--token":
@@ -203,6 +206,7 @@ final class ReportCommand {
 
   private static int generate(Options opts, PercyClient client, PrintStream err, PrintStream out,
       PercyClient.Sleeper sleeper, ImageDownloader.Fetcher fetcher) throws IOException {
+    checkOutputIsWritable(opts);
     Map<String, Object> buildResponse = waitForBuild(opts, client, err, sleeper);
     boolean partial = Boolean.TRUE.equals(Json.get(buildResponse, "data", "attributes", "partial"));
     Object total = Json.get(buildResponse, "data", "attributes", "total-snapshots");
@@ -270,6 +274,25 @@ final class ReportCommand {
       return IMAGES_INCOMPLETE;
     }
     return OK;
+  }
+
+  /**
+   * Fails in seconds, not after minutes of downloading, if the report cannot be written. It also loads the writer
+   * classes now: a JAR replaced while a long run is going would otherwise fail only at the very end.
+   */
+  private static void checkOutputIsWritable(Options opts) throws IOException {
+    String name = opts.zip() && !opts.output().endsWith(".zip") ? opts.output() + ".zip" : opts.output();
+    Path parent = Path.of(name).toAbsolutePath().getParent();
+    try {
+      Files.createDirectories(parent);
+    } catch (IOException e) {
+      throw new IOException("Cannot write the report to " + parent + ": " + e.getMessage());
+    }
+    if (!Files.isWritable(parent)) {
+      throw new IOException("Cannot write the report to " + parent + ": the folder is not writable");
+    }
+    ReportWriter.DirSink.class.getName();
+    ReportWriter.ZipSink.class.getName();
   }
 
   // ---------------------------------------------------------------- waiting
