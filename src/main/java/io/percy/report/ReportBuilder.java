@@ -19,7 +19,8 @@ final class ReportBuilder {
       Set.of("user_approved", "user_approved_previously", "user_merged");
   private static final Set<String> AUTO_APPROVED_REASONS = Set.of("auto_approved_branch", "ignore_diff_setting");
   private static final Set<String> CHANGES_REQUESTED_REASONS =
-      Set.of("user_requested_changes", "user_requested_changes_previously", "user_rejected");
+      Set.of("user_requested_changes", "user_requested_changes_previously");
+  private static final String REJECTED_REASON = "user_rejected";
 
   private final Map<String, Object> buildResponse;
   private final List<ReportModel.SnapshotView> snapshots = new ArrayList<>();
@@ -161,12 +162,10 @@ final class ReportBuilder {
 
   private ReportModel.Summary summary(List<ReportModel.SnapshotView> views, List<ReportModel.NamedSnapshot> missing,
       List<ReportModel.NamedSnapshot> failed) {
-    // Percy's own numbers, so the report agrees with the dashboard.
-    Map<String, Object> counts = Json.obj(buildResponse, "meta", "build_item_counts");
-
     long derivedUnreviewed = 0;
     long derivedApproved = 0;
     long derivedChangesRequested = 0;
+    long derivedRejected = 0;
     long derivedUnchanged = 0;
     long newCount = 0;
     long aiChanges = 0;
@@ -190,6 +189,9 @@ final class ReportBuilder {
             case ReportModel.REVIEW_CHANGES_REQUESTED:
               derivedChangesRequested++;
               break;
+            case ReportModel.REVIEW_REJECTED:
+              derivedRejected++;
+              break;
             default:
               derivedUnreviewed++;
           }
@@ -204,14 +206,17 @@ final class ReportBuilder {
       }
     }
 
-    long unreviewed = count(counts, "unreviewed", derivedUnreviewed);
-    long approved = count(counts, "approved", derivedApproved);
-    long changesRequested = count(counts, "changes_requested", derivedChangesRequested);
-    long unchanged = count(counts, "unchanged", derivedUnchanged);
+    // The counts come from the snapshots listed in the report, so a number on a card always matches its list. Percy's own
+    // counts can include snapshots the dashboard cannot open: rejecting a build marks even snapshots with no difference.
+    long unreviewed = derivedUnreviewed;
+    long approved = derivedApproved;
+    long changesRequested = derivedChangesRequested;
+    long rejected = derivedRejected;
+    long unchanged = derivedUnchanged;
     long failedCount = Math.max(failed.size(), asLongOr(Json.get(buildResponse, "meta", "failed_snapshots_count"), 0));
 
-    return new ReportModel.Summary(views.size(), unreviewed + approved + changesRequested, unchanged, newCount,
-        missing.size(), failedCount, unreviewed, approved, changesRequested, aiChanges, potentialBugs);
+    return new ReportModel.Summary(views.size(), unreviewed + approved + changesRequested + rejected, unchanged, newCount,
+        missing.size(), failedCount, unreviewed, approved, changesRequested, rejected, aiChanges, potentialBugs);
   }
 
   // ---------------------------------------------------------------- snapshots
@@ -258,7 +263,18 @@ final class ReportBuilder {
       hasHead |= c.head() != null;
       hasBase |= c.base() != null;
     }
-    return hasHead && !hasBase ? ReportModel.NEW : ReportModel.CHANGED;
+    if (hasHead && !hasBase) {
+      return ReportModel.NEW;
+    }
+    // A snapshot whose screenshots all match the baseline is unchanged, whatever its review state: rejecting a build in
+    // Percy marks every snapshot in it as rejected, including the ones that never had a difference.
+    boolean anyDifference = false;
+    for (ReportModel.ComparisonView c : comparisons) {
+      boolean differs = c.diff() != null || (c.diffRatio() != null && c.diffRatio() > 0);
+      boolean addedScreenshot = c.head() != null && c.base() == null;
+      anyDifference |= differs || addedScreenshot;
+    }
+    return anyDifference ? ReportModel.CHANGED : ReportModel.UNCHANGED;
   }
 
   static String reviewOf(String reviewState, String reason) {
@@ -272,6 +288,9 @@ final class ReportBuilder {
       if (CHANGES_REQUESTED_REASONS.contains(reason)) {
         return ReportModel.REVIEW_CHANGES_REQUESTED;
       }
+      if (REJECTED_REASON.equals(reason)) {
+        return ReportModel.REVIEW_REJECTED;
+      }
       if (UNCHANGED_REASONS.contains(reason)) {
         return ReportModel.REVIEW_NONE;
       }
@@ -279,8 +298,11 @@ final class ReportBuilder {
     if ("approved".equals(reviewState)) {
       return ReportModel.REVIEW_APPROVED;
     }
-    if ("changes_requested".equals(reviewState) || "rejected".equals(reviewState)) {
+    if ("changes_requested".equals(reviewState)) {
       return ReportModel.REVIEW_CHANGES_REQUESTED;
+    }
+    if ("rejected".equals(reviewState)) {
+      return ReportModel.REVIEW_REJECTED;
     }
     return ReportModel.REVIEW_UNREVIEWED;
   }
@@ -344,25 +366,29 @@ final class ReportBuilder {
 
   /**
    * The new dashboard opens a snapshot from a link only when the link also carries its filter code ("f"); without it
-   * the dashboard falls back to the first snapshot. This builds the code that selects exactly this screenshot, in the
-   * same shape the dashboard writes itself: web builds filter by browser id and width, Percy on Automate builds by OS,
-   * device, browser, orientation, resolution and comparison tag, and App Percy builds by comparison tag alone.
-   * The result is already URL-encoded.
+   * the dashboard falls back to the first snapshot. This builds the code that opens the snapshot on exactly this
+   * screenshot, in the shape the dashboard writes itself. Web builds pick the tab with the browser id and width
+   * ("b", "w"); the snapshot list stays unfiltered. Percy on Automate builds list by OS, device, browser, orientation,
+   * resolution and comparison tag, and pick the device with its slug, width and resolution ("cts", "w", "vr"). App
+   * Percy builds list by comparison tag and pick the device by slug. The result is already URL-encoded.
    */
   static String viewFilter(String browserId, long width, Map<String, Object> tag, String tagId) {
-    String bi = "";
-    String ws = String.valueOf(width);
+    String b = "";
+    String w = width > 0 ? String.valueOf(width) : "";
     String os = "";
     String dn = "";
     String ab = "";
     String or = "";
     String rs = "";
     String ct = "";
+    String cts = "";
+    String vr = "";
     if (tag != null && tagId != null) {
       ct = tagId;
+      cts = nullToEmpty(Json.str(tag, "attributes", "slug"));
       String browserName = Json.str(tag, "attributes", "browser-name");
       if (browserName == null) {
-        ws = ""; // App Percy: the dashboard selects by comparison tag alone
+        w = ""; // App Percy: the device alone selects the screenshot
       } else {
         String osName = Json.str(tag, "attributes", "os-name");
         String osVersion = Json.str(tag, "attributes", "os-version");
@@ -372,12 +398,19 @@ final class ReportBuilder {
         ab = browserName + (browserVersion == null ? "" : ":" + browserVersion);
         or = nullToEmpty(Json.str(tag, "attributes", "orientation"));
         rs = nullToEmpty(Json.str(tag, "attributes", "resolution"));
+        vr = rs;
+        Object tagWidth = Json.get(tag, "attributes", "width");
+        if (tagWidth != null) {
+          w = String.valueOf(asLongOr(tagWidth, width));
+        }
       }
     } else {
-      bi = nullToEmpty(browserId);
+      b = nullToEmpty(browserId);
     }
-    String f = "c:ch|sc:ur,cr,ap|bi:" + bi + "|ws:" + ws + "|g:sd|os:" + os + "|dn:" + dn + "|ab:" + ab + "|or:" + or
-        + "|rs:" + rs + "|tcc:|tci:0|dt:default|ct:" + ct + "|v:oh|ai:true";
+    String f = "c:ch|sc:ur,cr,ap|bi:|ws:|g:sd|os:" + os + "|dn:" + dn + "|ab:" + ab + "|or:" + or + "|rs:" + rs
+        + "|tcc:|tci:0|dt:default|ct:" + ct
+        + (b.isEmpty() ? "" : "|b:" + b) + (w.isEmpty() ? "" : "|w:" + w)
+        + (cts.isEmpty() ? "" : "|cts:" + cts) + (vr.isEmpty() ? "" : "|vr:" + vr) + "|v:oh|ai:true";
     return java.net.URLEncoder.encode(f, java.nio.charset.StandardCharsets.UTF_8);
   }
 
@@ -436,11 +469,6 @@ final class ReportBuilder {
   }
 
   // ---------------------------------------------------------------- small helpers
-
-  private static long count(Map<String, Object> counts, String key, long fallback) {
-    Object v = Json.get(counts, key);
-    return v instanceof Number ? ((Number) v).longValue() : fallback;
-  }
 
   private static Long asLong(Object v) {
     return v instanceof Number ? ((Number) v).longValue() : null;

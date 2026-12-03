@@ -1,6 +1,7 @@
 package io.percy.report;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -99,12 +100,12 @@ class ReportBuilderTest {
 
   @Test
   void dashboardFilterCodesSelectTheScreenshotForWebAutomateAndAppBuilds() {
-    // web: browser id and width
+    // web: the viewer tab is the browser id and width; the list filter stays empty
     String web = model().snapshots.get(0).comparisons().get(0).viewFilter();
-    assertTrue(web.startsWith("c%3Ach%7Csc%3Aur%2Ccr%2Cap%7Cbi%3A"), web);
-    assertTrue(web.matches(".*%7Cbi%3A\\d+%7Cws%3A\\d+%7C.*"), web);
+    assertTrue(web.startsWith("c%3Ach%7Csc%3Aur%2Ccr%2Cap%7Cbi%3A%7Cws%3A%7C"), web);
+    assertTrue(web.matches(".*%7Cb%3A\\d+%7Cw%3A\\d+%7C.*"), web);
 
-    // Percy on Automate: OS, device, browser, orientation, resolution and comparison tag
+    // Percy on Automate: the device slug, width and resolution
     ReportBuilder auto = new ReportBuilder(fixture("automate-devices-build.json"));
     auto.addSnapshotPage(fixture("automate-devices-snapshots-page.json"));
     ReportModel am = auto.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
@@ -112,14 +113,18 @@ class ReportBuilderTest {
         .findFirst().orElseThrow().viewFilter();
     assertTrue(iphone.contains("%7Cos%3AiOS%3A17%7Cdn%3AiPhone+15%7Cab%3Asafari%3AiPhone+15%7Cor%3Aportrait"), iphone);
     assertTrue(iphone.matches(".*%7Cct%3A\\d+%7C.*"), iphone);
+    assertTrue(iphone.contains("%7Ccts%3A"), iphone);
+    assertTrue(iphone.contains("%7Cw%3A"), iphone);
+    assertFalse(iphone.contains("%7Cb%3A"), iphone);
 
     // App Percy: the comparison tag alone
     ReportBuilder app = new ReportBuilder(fixture("app-percy-build.json"));
     app.addSnapshotPage(fixture("app-percy-snapshots-page.json"));
     ReportModel pm = app.build(Json.obj(Json.parse("{\"data\":[]}")), Json.obj(Json.parse("{\"data\":[]}")));
     String appFilter = pm.snapshots.get(0).comparisons().get(0).viewFilter();
-    assertTrue(appFilter.contains("%7Cws%3A%7Cg%3Asd%7Cos%3A%7Cdn%3A%7Cab%3A%7C"), appFilter);
     assertTrue(appFilter.matches(".*%7Cct%3A\\d+%7C.*"), appFilter);
+    assertTrue(appFilter.contains("%7Ccts%3A"), appFilter);
+    assertFalse(appFilter.contains("%7Cw%3A"), appFilter);
   }
 
   @Test
@@ -283,6 +288,10 @@ class ReportBuilderTest {
     assertEquals(ReportModel.REVIEW_AUTO_APPROVED, ReportBuilder.reviewOf("approved", "auto_approved_branch"));
     assertEquals(ReportModel.REVIEW_CHANGES_REQUESTED,
         ReportBuilder.reviewOf("changes_requested", "user_requested_changes"));
+    // "Rejected" is its own state: Percy words it differently from "Changes requested"
+    assertEquals(ReportModel.REVIEW_REJECTED, ReportBuilder.reviewOf("rejected", "user_rejected"));
+    assertEquals(ReportModel.REVIEW_REJECTED, ReportBuilder.reviewOf("rejected", null));
+    assertEquals(ReportModel.REVIEW_CHANGES_REQUESTED, ReportBuilder.reviewOf("changes_requested", null));
     assertEquals(ReportModel.REVIEW_NONE, ReportBuilder.reviewOf("approved", "no_diffs"));
     assertEquals(ReportModel.REVIEW_UNREVIEWED, ReportBuilder.reviewOf("unreviewed", "unreviewed_comparisons"));
   }

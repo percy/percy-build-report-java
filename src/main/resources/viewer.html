@@ -4,724 +4,843 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout follows the new Percy dashboard build page: snapshot list on the left, selected snapshot or summary on the right.
-   No external fonts or scripts: the report must work offline. */
+/* Layout: mirrors the new Percy dashboard build page — snapshot list on the left, the selected snapshot (or the build summary) in the middle. */
 :root{
   --bg:#F5F6F8; --surface:#FFFFFF; --fg:#16202E; --muted:#5B6676; --line:#E1E5EB; --sunk:#EEF1F5;
-  --accent:#1F5FD6; --accent-soft:#E7EFFD; --crit:#C0362C; --crit-soft:#FBEAE8; --warn:#A86200; --warn-soft:#FDF2DF;
+  --accent:#1F5FD6; --accent-soft:#E7EFFD;
+  --crit:#C0362C; --crit-soft:#FBEAE8; --warn:#A86200; --warn-soft:#FDF2DF;
   --ok:#1E7A46; --ok-soft:#E4F4EA; --new:#5B4BC4; --new-soft:#EEEBFB; --neutral-soft:#EEF0F3;
-  --sans:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,Menlo,Consolas,monospace;
+  --diff:#E5322D;
+  --spec:#7A5B00; --spec-bg:#FFF8DB; --spec-line:#E8D58A;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0F141B; --surface:#171E28; --fg:#E6EBF2; --muted:#9AA6B6; --line:#2A3441; --sunk:#1D2531;
-  --accent:#6C9CF5; --accent-soft:#1E2C47; --crit:#F0857B; --crit-soft:#3A1F1D; --warn:#E8B04A; --warn-soft:#3A2E14;
-  --ok:#6FCB95; --ok-soft:#17301F; --new:#9C8EF0; --new-soft:#2A2650; --neutral-soft:#222B38;}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F141B; --surface:#171E27; --fg:#E6EAF0; --muted:#97A2B2; --line:#2A3441; --sunk:#1D2530;
+  --accent:#6C9CF5; --accent-soft:#1C2B47;
+  --crit:#F0857B; --crit-soft:#3A1E1C; --warn:#E9B25C; --warn-soft:#382A14;
+  --ok:#6FCB95; --ok-soft:#173023; --new:#A99CF5; --new-soft:#262046; --neutral-soft:#232C37;
+  --spec:#F0D27A; --spec-bg:#2B2614; --spec-line:#55491F; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0F141B; --surface:#171E28; --fg:#E6EBF2; --muted:#9AA6B6; --line:#2A3441; --sunk:#1D2531;
-  --accent:#6C9CF5; --accent-soft:#1E2C47; --crit:#F0857B; --crit-soft:#3A1F1D; --warn:#E8B04A; --warn-soft:#3A2E14;
-  --ok:#6FCB95; --ok-soft:#17301F; --new:#9C8EF0; --new-soft:#2A2650; --neutral-soft:#222B38;}
+  --bg:#0F141B; --surface:#171E27; --fg:#E6EAF0; --muted:#97A2B2; --line:#2A3441; --sunk:#1D2530;
+  --accent:#6C9CF5; --accent-soft:#1C2B47;
+  --crit:#F0857B; --crit-soft:#3A1E1C; --warn:#E9B25C; --warn-soft:#382A14;
+  --ok:#6FCB95; --ok-soft:#173023; --new:#A99CF5; --new-soft:#262046; --neutral-soft:#232C37;
+  --spec:#F0D27A; --spec-bg:#2B2614; --spec-line:#55491F; color-scheme:dark}
 *{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);display:flex;flex-direction:column}
-a{color:var(--accent)}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.topbar{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}
-.topbar h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar .sp{flex:1}
-.topbar .meta{color:var(--muted);font-size:12px;white-space:nowrap}
-.iconbtn,.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 10px}
-.iconbtn:hover,.btn:hover{background:var(--sunk)}
-.btn[disabled]{opacity:.45;cursor:default}
-.chip-state{border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--neutral-soft)}
-.chip-state.info{background:var(--accent-soft);color:var(--accent)}.chip-state.crit{background:var(--crit-soft);color:var(--crit)}
-.chip-state.warn{background:var(--warn-soft);color:var(--warn)}.chip-state.ok{background:var(--ok-soft);color:var(--ok)}
-.app{flex:1;display:flex;min-height:0}
-.sb{width:350px;flex:none;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);min-height:0}
-.sb.hidden{display:none}
-.sb-top{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
-.ovbtn{text-align:left;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:7px 10px;font-weight:600}
-.ovbtn[aria-current="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-.jump{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.jc{border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:5px 4px;text-align:center;font-size:12px}
-.jc b{display:block;font-size:15px}.jc.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
-.search{display:flex;gap:6px}
-.search input,.search select{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);padding:6px 8px;font:inherit}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:2px 10px;font-size:12px}
-.chip[aria-pressed="true"],.chip[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-.list{flex:1;overflow:auto;position:relative}
-.list-inner{position:relative}
-.row{position:absolute;left:0;right:0}
-.gh{display:flex;align-items:center;justify-content:space-between;width:100%;height:34px;padding:0 12px;border:0;border-bottom:1px solid var(--line);background:var(--sunk);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.gh.warn{color:var(--warn)}
-.it{display:flex;align-items:center;gap:10px;width:100%;padding:0 12px;border:0;border-bottom:1px solid var(--line);background:var(--surface);text-align:left}
-.it:hover{background:var(--sunk)}
-.it[aria-current="true"]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
-.th{width:56px;height:44px;flex:none;border-radius:4px;background:var(--sunk);overflow:hidden;border:1px solid var(--line)}
-.th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
-.tx{min-width:0;flex:1}
-.nm{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sub{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--crit);flex:none}
-.main{flex:1;overflow:auto;min-width:0}
-.mw{max-width:1200px;margin:0 auto;padding:20px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-bottom:16px}
-.card h2{margin:0 0 10px;font-size:15px}
-.verdict{display:flex;gap:14px;align-items:center;border-radius:8px;padding:16px 18px;margin-bottom:16px;border:1px solid var(--line)}
-.verdict h1{margin:0;font-size:18px}.verdict p{margin:2px 0 0;color:var(--muted)}
-.verdict .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none;background:var(--surface)}
-.v-info{background:var(--accent-soft)}.v-info .ic{color:var(--accent)}
-.v-warn{background:var(--warn-soft)}.v-warn .ic{color:var(--warn)}
-.v-crit{background:var(--crit-soft)}.v-crit .ic{color:var(--crit)}
-.v-ok{background:var(--ok-soft)}.v-ok .ic{color:var(--ok)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.tile{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px;text-align:left}
-.tile:hover{background:var(--sunk)}.tile .k{display:block;color:var(--muted);font-size:12px}
-.tile .v{font-size:26px;font-weight:700}.tile.warn{background:var(--warn-soft);border-color:var(--warn)}
-dl.kv{display:grid;grid-template-columns:170px 1fr;gap:6px 14px;margin:0}
-dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}
-.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
-.head h1{margin:0;font-size:18px;overflow-wrap:anywhere}
-.flag{border-radius:4px;padding:1px 7px;font-size:12px;font-weight:600}
-.flag.new{background:var(--new-soft);color:var(--new)}.flag.bug{background:var(--crit-soft);color:var(--crit)}
-.flag.ok{background:var(--ok-soft);color:var(--ok)}.flag.neutral{background:var(--neutral-soft);color:var(--muted)}
-.flag.crit{background:var(--crit-soft);color:var(--crit)}.flag.warn{background:var(--warn-soft);color:var(--warn)}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
-.dsw{position:relative;margin-bottom:10px;display:inline-block;max-width:100%}
-.dsw>.btn{display:flex;align-items:center;gap:10px;text-align:left;max-width:100%}
-.dsw .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.dsw .meta2{color:var(--muted);white-space:nowrap;font-size:12px}
-.dpanel{position:absolute;z-index:4;top:calc(100% + 4px);left:0;width:min(480px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:8px}
-.dpanel input{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);padding:6px 8px;font:inherit;margin-bottom:6px}
-.dlist{max-height:272px;overflow:auto}
-.drow{display:flex;align-items:center;gap:8px;width:100%;height:34px;border:0;background:none;padding:0 8px;text-align:left;border-radius:4px}
-.drow:hover{background:var(--sunk)}.drow[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.drow .t1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.drow .t2{color:var(--muted);font-size:12px}
-.dnone{padding:8px;color:var(--muted)}
-tr.grp th{background:var(--sunk);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.tabs .chip{white-space:nowrap;padding:4px 12px}
-.ctl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{border:0;background:var(--surface);padding:5px 12px;border-right:1px solid var(--line)}
-.seg button:last-child{border-right:0}.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.sw{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0}
-.trk{width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;display:inline-block}
-.trk::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .12s}
-.sw[aria-checked="true"] .trk{background:var(--accent)}.sw[aria-checked="true"] .trk::after{left:16px}
-.sw[disabled]{opacity:.45;cursor:default}
-.panes{display:flex;gap:14px;align-items:flex-start}
-.pane{flex:1;min-width:0;margin:0}
-.pane figcaption{font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
-.imgwrap{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--sunk)}
-.imgwrap img{display:block;width:100%;height:auto}
-.imgwrap img.ov{position:absolute;left:0;top:0;pointer-events:none}
-.noimg{padding:30px;text-align:center;color:var(--muted)}
-.changes{margin:8px 0 0;padding:0;list-style:none}
-.changes li{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:10px}
-.changes .n{color:var(--muted);width:20px;flex:none}
-.changes .tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;background:var(--neutral-soft);color:var(--muted);margin-right:6px}
-.changes .desc{margin:2px 0 0;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.changes.all .desc{-webkit-line-clamp:unset;display:block}
-.changes.scroll{max-height:320px;overflow:auto}
-table.t{border-collapse:collapse;width:100%}
-table.t th,table.t td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
-details>summary{cursor:pointer;font-weight:600}
-.empty{color:var(--muted);padding:20px}
-dialog{border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);max-width:420px}
-dialog::backdrop{background:rgba(0,0,0,.4)}
-kbd{font-family:var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--sunk);font-size:12px}
-@media (max-width:820px){.sb{position:absolute;z-index:5;top:52px;bottom:0;width:min(350px,92vw)}.panes{flex-direction:column}dl.kv{grid-template-columns:1fr}}
-/* ---- design of the Percy build report draft: banner button, five cards, coverage, missing rows, snapshot header */
-.verdict .cta{margin-left:auto;flex:none;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:6px 12px;text-decoration:none;white-space:nowrap;background:var(--surface)}
-.verdict .cta:hover{background:var(--accent-soft)}
-.tile .k{display:flex;justify-content:space-between;align-items:center}
-.tile .k i{font-style:normal;color:var(--accent)}
-.tile .s{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.tile .s .amber,.short{color:var(--warn)}
-.tile.warn .s{color:var(--warn)}
-.hint{color:var(--muted);margin:10px 0 0}
-.about{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px;padding:6px 2px 24px}
-.mono{font-family:var(--mono)}
-.small{color:var(--muted);font-size:13px}
-.muted{color:var(--muted)}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.5}
+h1,h2,h3{margin:0;text-wrap:balance}
+h2{font-size:16px;font-weight:600}
 .num{font-variant-numeric:tabular-nums}
-.linkbtn{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
+.mono{font-family:var(--mono)}
+a{color:var(--accent)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{display:flex;flex-direction:column;height:100dvh}
+.mockbar{border-bottom:1px dashed var(--spec-line);background:var(--spec-bg);color:var(--spec);padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13px}
+.mockbar strong{letter-spacing:.04em;text-transform:uppercase;font-size:11px}
+.mockbar label{display:flex;gap:6px;align-items:center}
+.mockbar select{background:var(--surface);border:1px solid var(--spec-line);border-radius:6px;padding:3px 6px}
+
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .logo{flex:none;width:28px;height:28px;border-radius:7px;background:var(--fg);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px}
+.brand .t{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .t span{color:var(--muted);font-weight:400}
+.topbar .right{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;color:var(--muted);font-size:12.5px}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 9px;cursor:pointer;font-size:12.5px;color:var(--fg)}
+
+.shell{flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr)}
+.shell.collapsed{grid-template-columns:0 minmax(0,1fr)}
+.shell.collapsed .sb{visibility:hidden}
+
+/* ---------- sidebar ---------- */
+.sb{display:flex;flex-direction:column;min-height:0;background:var(--surface);border-right:1px solid var(--line);overflow:hidden}
+.sb-head{display:flex;flex-direction:column;gap:8px;padding:12px;border-bottom:1px solid var(--line)}
+.ovbtn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;cursor:pointer;text-align:left;font-weight:500}
+.ovbtn[aria-current="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent)}
+.jump{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.jc{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:0;font-size:11.5px;color:var(--muted)}
+.jc b{font-size:16px;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.jc:hover{border-color:var(--accent)}
+.jc.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 40%,transparent);color:var(--warn)}
+.jc.warn b{color:var(--warn)}
+.fl{display:flex;gap:6px}
+.fl input[type=search]{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 9px;font-size:13px}
+.fl select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 6px;font-size:13px;max-width:120px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:2px 10px;font-size:12.5px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.sb-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:12px}
+.gh{position:sticky;top:0;z-index:1;background:var(--surface);border-bottom:1px solid var(--line)}
+.gt{width:100%;display:flex;align-items:center;gap:8px;border:0;background:none;padding:9px 12px;cursor:pointer;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.gt .chev{display:inline-block;transition:transform .12s}
+.gt[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.gt .ct{margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:0}
+.gt.warn{color:var(--warn)}
+.it{width:100%;display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-left:3px solid transparent;background:none;padding:7px 12px 7px 9px;cursor:pointer;text-align:left}
+.it:hover{background:var(--sunk)}
+.it[aria-current="true"]{background:var(--accent-soft);border-left-color:var(--accent)}
+.it.text{grid-template-columns:minmax(0,1fr) auto;padding-top:5px;padding-bottom:5px}
+.it .th{width:56px;height:38px;border-radius:4px;overflow:hidden;border:1px solid var(--line);background:var(--sunk)}
+.it .th svg{width:100%;height:auto;display:block}
+.it .tx{min-width:0;display:flex;flex-direction:column}
+.it .nm{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .mt{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .rt{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--crit);flex:none}
+.none{padding:10px 14px;color:var(--muted);font-size:12.5px}
+
+/* ---------- main ---------- */
+.main{min-height:0;overflow:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 48px 20px}
+.mw{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.sec{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.sec-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px}
+.sec-h p{margin:0;color:var(--muted);font-size:13px}
+
+.verdict{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 14px;padding:16px 18px;border-radius:10px;border:1px solid}
+.verdict .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff}
+.verdict h1{font-size:19px;font-weight:600}
+.verdict p{margin:2px 0 0}
+.verdict .cta{white-space:nowrap;font-weight:500;text-decoration:none;border:1px solid currentColor;border-radius:6px;padding:6px 12px}
+.v-info{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent)} .v-info .ic{background:var(--accent)}
+.v-crit{background:var(--crit-soft);border-color:color-mix(in srgb,var(--crit) 35%,transparent)} .v-crit .ic{background:var(--crit)}
+.v-warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 35%,transparent)} .v-warn .ic{background:var(--warn)}
+.v-ok{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)} .v-ok .ic{background:var(--ok)}
+
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 24px;margin:0}
+.facts div{min-width:0}
+.facts dt{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.facts dd{margin:2px 0 0;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;background:var(--surface);color:inherit;text-align:left;cursor:pointer}
+.tile:hover{border-color:var(--accent)}
+.tile .k{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between}
+.tile .k i{font-style:normal;color:var(--accent)}
+.tile .v{font-size:26px;font-weight:600;line-height:1.15}
+.tile .s{font-size:12px;color:var(--muted)}
+.tile.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 35%,transparent)}
+.tile.warn .v{color:var(--warn)}
+.hint{color:var(--muted);font-size:13px}
+kbd{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface)}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.p-cr{background:var(--crit-soft);color:var(--crit)} .p-un{background:var(--warn-soft);color:var(--warn)}
+.p-ap{background:var(--ok-soft);color:var(--ok)} .p-new{background:var(--new-soft);color:var(--new)}
+.p-neu{background:var(--neutral-soft);color:var(--muted)}
+.bug{background:var(--crit);color:#fff}
+.tag{font-size:11.5px;border:1px solid var(--line);border-radius:4px;padding:0 6px;color:var(--muted)}
+
+.sv-h{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px}
+.sv-h .ttl{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.crumb{font-size:12px;color:var(--muted)}
+.sv-h h1{font-size:19px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.url{font-family:var(--mono);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 11px;cursor:pointer;font-size:13px;text-decoration:none;color:var(--fg);white-space:nowrap}
+.btn.primary{border-color:var(--accent);color:var(--accent);font-weight:500}
+.btn:disabled{opacity:.45;cursor:default}
+.tabs{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.tabs .chip{flex:none}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:4px 11px;font-size:13px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.seg button:disabled{opacity:.45;cursor:default}
+.sw{display:inline-flex;align-items:center;gap:8px;border:0;background:none;cursor:pointer;font-size:13px;padding:0}
+.sw .trk{width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;transition:background .12s}
+.sw .trk::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .12s}
+.sw[aria-checked="true"] .trk{background:var(--diff)}
+.sw[aria-checked="true"] .trk::after{transform:translateX(14px)}
+.sw:disabled{opacity:.45;cursor:default}
+.toolbar .hint{font-size:12.5px;margin-left:auto}
+.stage{display:grid;gap:12px;align-items:start}
+.stage.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pane{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pane .lbl{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.shot{position:relative;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--sunk)}
+.shot.m{max-width:330px;width:100%;justify-self:center}
+.stage.one .shot.m{margin:0 auto}
+.shot svg{display:block;width:100%;height:auto}
+.shot .ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.nobase{padding:40px 20px;text-align:center;color:var(--muted)}
+.notes{display:flex;flex-direction:column;gap:8px}
+.notes h3{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.notes-list{display:flex;flex-direction:column;gap:8px}
+.notes-list.scroll{max-height:340px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.note .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.notes.open .note .tx{-webkit-line-clamp:unset}
+.more{align-self:flex-start;border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px}
+.note{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.note .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--diff);color:#fff;font-size:12px;display:grid;place-items:center;font-weight:600}
+.small{font-size:12.5px;color:var(--muted)}
+
+.rows{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.row:last-child{border-bottom:0}
+.row .nm{font-weight:600}
+.row .sub{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted);align-items:center}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:440px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;font-weight:500;color:var(--muted);background:var(--sunk)}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.short{color:var(--warn);font-weight:600}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
 .linkbtn.short{color:var(--warn);font-weight:600}
-.sec-h{margin-bottom:10px}.sec-h h2{margin:0}.sec-h p{margin:2px 0 0;color:var(--muted)}
-.mrow{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.mrow:first-child{border-top:0}
-.mrow .nm2{font-weight:600}
-.mrow .sub2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:3px;color:var(--muted);font-size:12px}
-.sv-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:12px}
-.sv-h .crumb{display:block;color:var(--muted);font-size:12px}
-.sv-h h1{margin:2px 0;font-size:18px;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sv-h .url{display:block;font-family:var(--mono);font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.sv-h .acts{display:flex;gap:8px;align-items:center}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;text-decoration:none}
-.btn.primary:hover{filter:brightness(1.08);background:var(--accent)}
-.osb{display:inline-grid;place-items:center;min-width:34px;height:20px;padding:0 4px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);font-size:10px;font-weight:700;color:var(--muted);flex:none}
-.dsw>.btn{gap:8px}
-.dpanel h4{margin:2px 4px 6px;font-size:12px;color:var(--muted);font-weight:600}
-.dfoot{margin:6px 4px 2px;color:var(--muted);font-size:12px}
-.drow .dsec{color:var(--muted);flex:none}
-.drow b{white-space:nowrap}
-.fl{display:flex;gap:8px;align-items:center;margin:10px 0}
-.fl input{flex:1;max-width:340px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);padding:6px 8px;font:inherit}
-table.t td.r,table.t th.r{text-align:right}
-tr.og td,tr.og th{background:var(--sunk);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
-.notes{margin:8px 0 12px}
-.notes h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.rt{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;flex:none}
-@media print{
-  .sb,.topbar .sp,.topbar #openBuild,.topbar #keysBtn,.topbar #sbToggle,.ctl,.acts,.dsw,.tabs,.fl{display:none!important}
-  html,body{height:auto;background:#fff}.app{display:block}.main{overflow:visible}.card,.verdict{break-inside:avoid}
+td.num,td .num{white-space:nowrap}
+.fl.wrap{flex-wrap:wrap}.fl.wrap select{max-width:none;flex:1 1 100%}
+.dsw{position:relative;align-self:flex-start;max-width:100%}
+.dsw-t{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px;color:var(--fg);max-width:100%;text-align:left}
+.dsw-t .muted{color:var(--muted)}
+.osb{flex:none;font-size:10px;font-weight:700;letter-spacing:.03em;border:1px solid var(--line);border-radius:4px;padding:1px 4px;color:var(--muted);background:var(--sunk);min-width:34px;text-align:center}
+.dpanel{position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:min(380px,88vw);background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;display:flex;flex-direction:column;gap:8px}
+.dpanel h4{margin:0;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.dpanel input{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px;padding:6px 9px;font-size:13px}
+.dlist{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.drow{display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:6px;padding:6px 8px;cursor:pointer;text-align:left;font-size:13px;color:var(--fg);width:100%}
+.drow:hover{background:var(--sunk)}.drow[aria-selected="true"]{background:var(--accent-soft)}
+.drow .dsec{color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .num{margin-left:auto;color:var(--muted);flex:none}
+.dfoot{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+tr.og td{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--sunk);font-weight:600}
+details>summary{cursor:pointer;color:var(--accent);font-size:13px}
+details[open]>summary{margin-bottom:10px}
+.cols{columns:3 200px;column-gap:24px;margin:0;padding-left:18px;font-size:13px}
+.cols li{break-inside:avoid;padding:1px 0}
+footer.about{color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+
+.spec{display:none;border:1px dashed var(--spec-line);background:var(--spec-bg);color:var(--spec);border-radius:6px;padding:8px 11px;font-size:12.5px}
+.spec b{font-weight:600}
+.show-spec .spec{display:block}
+
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:18px 20px;max-width:min(420px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(10,14,20,.5)}
+dialog table{min-width:0}
+dialog td{padding:5px 8px}
+
+@media (max-width:860px){
+  .app{height:auto;min-height:100dvh}
+  .shell,.shell.collapsed{display:block}
+  .shell.collapsed .sb{display:none}
+  .sb{border-right:0;border-bottom:1px solid var(--line);max-height:46dvh}
+  .main{overflow:visible;padding:16px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+  .stage.two{grid-template-columns:1fr}
+  .verdict{grid-template-columns:auto 1fr}
+  .verdict .cta{grid-column:1 / -1;justify-self:start}
+  .toolbar .hint{margin-left:0}
 }
+@media (prefers-reduced-motion:reduce){.gt .chev,.sw .trk,.sw .trk::after{transition:none}}
+@media print{.mockbar,.sb,.topbar .right,.spec,.toolbar,.acts{display:none!important}.app{height:auto}.shell{display:block}.main{overflow:visible}body{background:#fff}}
+/* Added for real screenshots (the sample draws them as SVG) */
+.shot img{display:block;width:100%;height:auto}
+.it .th img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.noimg{padding:40px 20px;text-align:center;color:var(--muted);font-size:13px}
+.shot.m .noimg{padding:30px 14px}
+/* the device filter lists long names; it must shrink to the sidebar instead of overflowing it */
+.fl select{min-width:0}
+.amber{color:var(--warn)}
 
 </style>
 </head>
 <body>
-<header class="topbar">
-  <button class="iconbtn" id="sbToggle" aria-controls="sb" aria-expanded="true" title="Show or hide the snapshot list (f)">&#9776;</button>
-  <h1 id="title"></h1>
-  <span class="chip-state" id="stateChip"></span>
-  <span class="sp"></span>
-  <span class="meta" id="generated"></span>
-  <a class="btn" id="openBuild" target="_blank" rel="noopener noreferrer">Open build in Percy</a>
-  <button class="iconbtn" id="keysBtn">Shortcuts <kbd>?</kbd></button>
-</header>
-<div class="app">
-  <aside class="sb" id="sb" aria-label="Snapshots">
-    <div class="sb-top">
-      <button class="ovbtn" id="ovBtn">Build summary</button>
-      <div class="jump" id="jump"></div>
-      <div class="search"><input id="q" type="search" placeholder="Search names or URLs ( / )" aria-label="Search snapshots"><select id="browser" aria-label="Filter by browser"></select></div>
-      <div class="search" id="devRow" hidden><input id="devq" type="search" placeholder="Search devices" aria-label="Search the device filter"></div>
-      <div class="chips" id="chips"></div>
+<div class="app" id="app">
+  <header class="topbar">
+    <button class="iconbtn" id="sbToggle" aria-controls="sb" aria-expanded="true" title="Show or hide the snapshot list ( f )">☰</button>
+    <div class="brand"><div class="logo" aria-hidden="true">P</div><div class="t">Percy build report <span id="brandSub"></span></div></div>
+    <span id="stateChip"></span>
+    <div class="right">
+      <span id="gen"></span>
+      <a id="topLink" target="_blank" rel="noopener">Open build in Percy</a>
+      <button class="iconbtn" id="keysBtn" aria-haspopup="dialog">Shortcuts <kbd>?</kbd></button>
     </div>
-    <div class="list" id="list" tabindex="0"><div class="list-inner" id="listInner"></div></div>
-  </aside>
-  <main class="main" id="main" tabindex="-1"><div class="mw" id="mw"></div></main>
+  </header>
+
+  <div class="shell" id="shell">
+    <aside class="sb" id="sb" aria-label="Snapshots">
+      <div class="sb-head">
+        <button class="ovbtn" id="ovBtn">▤ Build summary</button>
+        <div class="jump" id="jump" role="group" aria-label="Jump to category"></div>
+        <div class="fl" id="fl">
+          <input type="search" id="fSearch" placeholder="Search names or URLs" aria-label="Search snapshots">
+          <select id="fBrowser" aria-label="Browser"></select>
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+      </div>
+      <div class="sb-list" id="sbList"></div>
+    </aside>
+    <main class="main" id="main" tabindex="-1"><div class="mw" id="mw"></div></main>
+  </div>
 </div>
-<dialog id="keys">
-  <h2 style="margin-top:0">Keyboard shortcuts</h2>
-  <p><kbd>&uarr;</kbd> <kbd>&darr;</kbd> move through the list &nbsp; <kbd>Home</kbd> <kbd>End</kbd> first / last</p>
-  <p><kbd>d</kbd> diff overlay &nbsp; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> flip baseline / current (single view)</p>
-  <p><kbd>[</kbd> <kbd>]</kbd> previous / next browser and width (or device) &nbsp; <kbd>/</kbd> search &nbsp; <kbd>f</kbd> hide the list</p>
-  <form method="dialog" style="text-align:right"><button class="btn">Close</button></form>
+
+<dialog id="keys" aria-labelledby="keysT">
+  <h2 id="keysT">Keyboard shortcuts</h2>
+  <table><tbody>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous / next snapshot</td></tr>
+    <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>First / last snapshot</td></tr>
+    <tr><td><kbd>d</kbd></td><td>Turn the diff overlay on or off</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Flip between baseline and current (single view)</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td id="kCell">Previous / next browser and width</td></tr>
+    <tr><td><kbd>f</kbd></td><td>Show or hide the snapshot list</td></tr>
+  </tbody></table>
+  <form method="dialog" style="margin-top:12px;text-align:right"><button class="btn">Close</button></form>
 </dialog>
+
 <script id="report-data" type="application/json">__REPORT_DATA__</script>
 <script>
-(function(){
-'use strict';
-var R = JSON.parse(document.getElementById('report-data').textContent);
-function $(id){return document.getElementById(id);}
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function safeUrl(u){return (typeof u==='string' && (/^https?:\/\//i.test(u) || /^images\//.test(u))) ? u : '';}
-function pct(r){if(r==null) return ''; var v=r*100; return (v>0&&v<0.01?'<0.01':v.toFixed(2))+'%';}
-function when(iso){if(!iso)return '';var d=new Date(iso);return isNaN(d)?iso:d.toLocaleString();}
-function utc(iso){
-  var d=new Date(iso); if(isNaN(d)) return iso||'';
-  var m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
-  function z(n){return (n<10?'0':'')+n;}
-  return d.getUTCDate()+' '+m+' '+d.getUTCFullYear()+', '+z(d.getUTCHours())+':'+z(d.getUTCMinutes())+' UTC';
+(() => {
+const INTERNAL = false;
+const SHOW_TYPES = true; // change-type tag next to each "What changed" note. The Spec Mock shows it, the customer samples do not.
+const R = JSON.parse(document.getElementById('report-data').textContent);
+const B = R.build, SUM = R.summary, META = R.meta;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const safeUrl = u => (typeof u === 'string' && (/^https?:\/\//i.test(u) || /^images\//.test(u))) ? u : '';
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const p2 = n => (n < 10 ? '0' : '') + n;
+const dayOf = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+const timeOf = d => `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+const utc = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${dayOf(d)}, ${timeOf(d)} UTC`; };
+const utcSpan = (a, b) => {
+  const x = a ? new Date(a) : null, y = b ? new Date(b) : null;
+  if (!x || isNaN(x)) return y && !isNaN(y) ? utc(b) : '';
+  if (!y || isNaN(y)) return utc(a);
+  return dayOf(x) === dayOf(y) ? `${dayOf(x)}, ${timeOf(x)} – ${timeOf(y)} UTC` : `${dayOf(x)}, ${timeOf(x)} – ${dayOf(y)}, ${timeOf(y)} UTC`;
+};
+
+/* ---------- what kind of build this is: devices (Percy on Automate, App Percy) or browsers and widths (web) ---------- */
+const SNAPS = R.snapshots;
+const POA = SNAPS.some(s => s.comparisons.some(c => !!c.os || !!c.device));
+const osGroup = c => {
+  if (c.device && /^ipad/i.test(c.device)) return 'iPadOS';
+  const n = c.osName || '';
+  return (n === 'OS X' || /^mac/i.test(n)) ? 'macOS' : (n || 'Other');
+};
+const OSB = {Windows:'WIN', macOS:'MAC', iOS:'iOS', iPadOS:'iPad', Android:'AND'};
+const BROWSER_ORDER = ['Chrome','Firefox','Edge','Safari'];
+const metaOf = c => ({key:c.environment, b:c.browser || '', bv:c.browserVersion || '', dev:c.device || '', w:c.width, mobile:!!c.device,
+  noBrowser:!c.browser || c.browser === c.device, osl:(c.os || '').replace(/^OS X\b/, 'macOS'), os:osGroup(c)});
+const metas = {};
+SNAPS.forEach(s => s.comparisons.forEach(c => { if (!metas[c.environment]) metas[c.environment] = metaOf(c); }));
+const known = ['Windows','macOS','iOS','iPadOS','Android'];
+const extraOs = [...new Set(Object.values(metas).map(m => m.os))].filter(o => !known.includes(o)).sort();
+const OS_ORDER = [...known, ...extraOs];
+const rank = (list, v) => { const i = list.indexOf(v); return i < 0 ? list.length : i; };
+const CELLS = Object.values(metas).sort(POA
+  ? (a, b) => rank(OS_ORDER, a.os) - rank(OS_ORDER, b.os) || (a.dev || a.b).localeCompare(b.dev || b.b, undefined, {numeric:true}) || a.b.localeCompare(b.b) || a.w - b.w
+  : (a, b) => rank(BROWSER_ORDER, a.b) - rank(BROWSER_ORDER, b.b) || a.b.localeCompare(b.b) || a.w - b.w);
+const CELL_BY_KEY = {}; CELLS.forEach((c, i) => { c.i = i; CELL_BY_KEY[c.key] = c; });
+const BROWSERS = [...new Set(CELLS.map(c => c.b))];
+const WIDTHS = [...new Set(CELLS.map(c => c.w))].sort((a, b) => a - b);
+const VER = {}; CELLS.forEach(c => { if (c.bv && !VER[c.b]) VER[c.b] = c.bv; });
+const APP = POA && CELLS.length > 0 && CELLS.every(c => c.noBrowser);
+const osName = c => c.osl;
+const osBadge = c => `<span class="osb" aria-hidden="true">${esc(OSB[c.os] || String(c.os || '').slice(0, 4).toUpperCase())}</span>`;
+/* Same wording as the dashboard's device switcher: mobile "Safari · iPhone 16 · iOS 18", desktop "Chrome [v131] · Windows 11". */
+const rowParts = c => c.noBrowser ? {p:c.dev || c.b, s:`· ${osName(c)}`}
+  : c.dev ? {p:c.b, s:`· ${c.dev} · ${osName(c)}`} : {p:`${c.b}${c.bv ? ` [v${c.bv}]` : ''}`, s:`· ${osName(c)}`};
+const AX = POA ? {one:'device', many:'devices', all:'every device', other:n => `the other ${n} devices`, sum:'devices and browsers'}
+  : {one:'browser and width', many:'browser and width combinations', all:'every browser and width', other:n => `the other ${n} browser and width combinations`, sum:'browsers and widths'};
+
+/* ---------- links to the Percy dashboard ---------- */
+const BUILD_URL = safeUrl(B.dashboardUrl || B.webUrl), BASE_URL = safeUrl(B.baseDashboardUrl || B.baseWebUrl);
+const PROJECT = (() => { try { const p = new URL(B.webUrl).pathname.split('/').filter(Boolean); return p.length >= 5 ? p[2] : ''; } catch (e) { return ''; } })();
+const SNAP_BY_ID = {}; SNAPS.forEach(s => { SNAP_BY_ID[s.id] = s; });
+/* The dashboard opens the snapshot, on the chosen browser, width or device, only when the link carries its filter code. */
+const snapUrl = (id, c) => {
+  const s = SNAP_BY_ID[id], d = s && safeUrl(s.dashboardUrl);
+  if (!d) return BUILD_URL;
+  return c && c.vf ? `${d}&si=${id}&f=${c.vf}` : d;
+};
+
+/* A snapshot that is in the baseline but not in this build opens in the dashboard's Missing view of this build (the dashboard
+   shows it as "Snapshot missing"). The link carries the Missing filter code and the missing snapshot's id. */
+const MISSING_FILTER = encodeURIComponent('c:ch|sc:ur,cr,ap|bi:|ws:|g:sd|os:|dn:|ab:|or:|rs:|tcc:|tci:0|dt:default|ct:|ec:mi|v:oh|ai:true');
+const missUrl = id => BUILD_URL ? `${BUILD_URL}${BUILD_URL.includes('?') ? '&' : '?'}snapshotId=${encodeURIComponent(id)}&si=${encodeURIComponent(id)}&f=${MISSING_FILTER}` : '';
+/* A screenshot that is missing on one device of a Percy on Automate build has nothing to open in the dashboard, so no link. */
+const missLink = r => r.kind === 'removed' ? missUrl(r.id) : (POA ? '' : snapUrl(r.id));
+
+/* ---------- the report data, in the shapes the views below use ---------- */
+const stOf = s => s.review === 'rejected' ? 'rejected' : s.review === 'changes_requested' ? 'changes_requested' : (s.review === 'approved' || s.review === 'auto_approved') ? 'approved' : 'unreviewed';
+const aiOf = c => { const l = (c.changes || []).map(x => ({t:x.description || x.title || x.reason || '', type:x.type || '', bug:!!x.potentialBug})); return l.length ? l : null; };
+function cellsOf(s){
+  let comps = s.status === 'new' ? s.comparisons.filter(c => c.head) : s.comparisons.filter(c => c.changed);
+  if (!comps.length) comps = s.comparisons.filter(c => c.head);
+  return comps.map(c => ({...CELL_BY_KEY[c.environment], diff:(s.status === 'new' || c.newOnDevice) ? null : (c.diffRatio || 0) * 100, nd:!!c.newOnDevice,
+    base:c.base, head:c.head, ovl:c.diff, vf:c.viewFilter, ai:aiOf(c)})).sort((a, b) => a.i - b.i);
 }
-function plural(n,w){return n+' '+w+(n===1?'':'s');}
-function num(n){return Number(n).toLocaleString();}
-function uniq(a){var o={},r=[];a.forEach(function(x){if(!o[x]){o[x]=1;r.push(x);}});return r;}
+const mkSnap = s => { const cells = cellsOf(s); return {id:s.id, name:s.name || '(unnamed)', path:s.sourceUrl || '', st:stOf(s), isNew:s.status === 'new',
+  cells, max:s.comparisons.reduce((m, c) => Math.max(m, (c.diffRatio || 0) * 100), 0)}; };
+const CHANGED = SNAPS.filter(s => s.status === 'changed').map(mkSnap);
+const NEW = SNAPS.filter(s => s.status === 'new').map(mkSnap);
+const UNCH_SNAPS = SNAPS.filter(s => s.status === 'unchanged');
+const UNCHANGED = UNCH_SNAPS.map(s => s.name || '(unnamed)');
+const unchangedId = {}; UNCH_SNAPS.forEach(s => { unchangedId[s.name || '(unnamed)'] = s.id; });
+const FAILED = (R.failed || []).map(f => ({id:f.id, name:f.name || '(unnamed)'}));
+const TOTAL = SNAPS.length;
+const SCREENS = SNAPS.reduce((n, s) => n + s.comparisons.length, 0);
 
-var B = R.build, S = R.summary, snaps = R.snapshots;
-var byKey = {};
+const MISSING = {};
+const MISSING_LIST = [];
+SNAPS.forEach(s => (s.missingIn || []).forEach(env => { const c = CELL_BY_KEY[env]; if (!c) return;
+  MISSING_LIST.push({name:s.name || '(unnamed)', c, kind:'browser', id:s.id, others:s.missingIn.length}); (MISSING[env] = MISSING[env] || []).push(s.name); }));
+const MISSING_IN_BROWSER = MISSING_LIST.length;
+(R.missing || []).forEach(m => MISSING_LIST.push({name:m.name || '(unnamed)', kind:'removed', id:m.id}));
+const REMOVED_COUNT = MISSING_LIST.length - MISSING_IN_BROWSER;
+MISSING_LIST.forEach((r, i) => r.i = i);
+const MISSING_COUNT = MISSING_LIST.length;
 
-// ---- what kind of build this is: devices (Percy on Automate and App Percy) or browsers and widths (web)
-var AUTO = snaps.some(function(s){return s.comparisons.some(function(c){return !!c.os;});});
-function osGroup(e){
-  if(e.device && /^ipad/i.test(e.device)) return 'iPadOS';
-  var n=e.osName||'Other';
-  return (n==='OS X'||/^mac/i.test(n))?'macOS':n;
+/* ---------- screenshots ---------- */
+const imgHtml = (im, alt) => { const u = im ? safeUrl(im.url) : ''; return u ? `<img alt="${alt}" src="${esc(u)}"${im.width && im.height ? ` width="${im.width}" height="${im.height}"` : ''}>` : '<div class="noimg">No image</div>'; };
+function images(snap, cell){
+  const ov = cell.ovl ? safeUrl(cell.ovl.url) : '';
+  return {base:imgHtml(cell.base, 'Baseline screenshot'), head:imgHtml(cell.head, 'Current screenshot'), overlay:ov ? `<img class="ov" alt="" src="${esc(ov)}">` : null};
 }
-var OS_ORDER=['Windows','macOS','iOS','iPadOS','Android'];
-var OSB={Windows:'WIN',macOS:'MAC',iOS:'iOS',iPadOS:'iPad',Android:'AND'};
-function osBadge(e){return '<span class="osb" aria-hidden="true">'+esc(OSB[e.group]||String(e.group||'').slice(0,4).toUpperCase())+'</span>';}
-function groupOrder(a,b){var i=OS_ORDER.indexOf(a),j=OS_ORDER.indexOf(b); if(i<0&&j<0) return a<b?-1:1; if(i<0) return 1; if(j<0) return -1; return i-j;}
+const thumbCache = {};
+const thumb = s => { if (thumbCache[s.id] !== undefined) return thumbCache[s.id]; const c = s.cells[0], u = c && c.head ? safeUrl(c.head.url) : '';
+  return thumbCache[s.id] = u ? `<img alt="" loading="lazy" src="${esc(u)}">` : ''; };
+const ITEMS0 = [...CHANGED, ...NEW];
+const MODE = !ITEMS0.some(s => s.st !== 'unreviewed') ? 'fresh' : ITEMS0.some(s => s.st === 'changes_requested' || s.st === 'rejected') ? 'cr' : ITEMS0.some(s => s.st === 'unreviewed') ? 'partial' : 'ap';
 
-// ---- every browser/width or device the build ran on
-var envInfo = {};
-snaps.forEach(function(s){
-  s.key='s:'+s.id;
-  s.tabs = s.status==='new' ? s.comparisons.filter(function(c){return c.head;}) : s.comparisons.filter(function(c){return c.changed;});
-  s.newDev = s.comparisons.filter(function(c){return c.newOnDevice;}).length;
-  s.diffCount = s.comparisons.filter(function(c){return c.changed && !c.newOnDevice;}).length;
-  s.maxDiff = s.comparisons.reduce(function(m,c){return Math.max(m,c.diffRatio||0);},0);
-  s.bug = s.comparisons.some(function(c){return c.changes.some(function(ch){return ch.potentialBug;});});
-  s.search = ((s.name||'')+' '+(s.displayName||'')+' '+(s.sourceUrl||'')).toLowerCase();
-  byKey[s.key]=s;
-  s.comparisons.forEach(function(c){
-    var e=envInfo[c.environment];
-    if(!e){e=envInfo[c.environment]={env:c.environment,browser:c.browser,version:c.browserVersion,osName:c.osName||'Other',os:c.os,device:c.device,mobile:!!c.device,width:c.width,shots:0,changed:0};e.group=osGroup(e);}
-    e.shots++; if(c.changed && s.status==='changed') e.changed++;
-  });
-});
-var ENVS = Object.keys(envInfo);
-var TOTAL = snaps.length;
-ENVS.forEach(function(k){envInfo[k].miss=TOTAL-envInfo[k].shots;});
-var SCREENS = snaps.reduce(function(n,s){return n+s.comparisons.length;},0);
-var SHORT = ENVS.filter(function(k){return envInfo[k].miss>0;});
-var BROWSERS = uniq(ENVS.map(function(k){return envInfo[k].browser;}));
-var WIDTHS = uniq(ENVS.map(function(k){return envInfo[k].width;}));
 
-/** The label of one browser and width, or one device, as the draft words it. */
-function labelOf(env){var e=envInfo[env]; if(!e) return env; return AUTO?e.env:e.browser+' '+e.width+'px';}
-/** Primary text and the rest, for rows in the device list: "Safari" + "· iPhone 16 · iOS 18". */
-function parts(c){
-  if(c.device) return c.browser===c.device?{p:c.device,s:'· '+c.os}:{p:c.browser,s:'· '+c.device+' · '+c.os};
-  if(c.os) return {p:c.browser+(c.browserVersion?' [v'+c.browserVersion+']':''),s:'· '+c.os};
-  return {p:c.browser,s:'· '+c.width+'px'};
-}
-
-var removed = (R.missing||[]).map(function(m){return {key:'r:'+m.id,kind:'removed',id:m.id,name:m.name||'(unnamed)'};});
-removed.forEach(function(r){byKey[r.key]=r;});
-var failedItems = (R.failed||[]).map(function(m){return {key:'f:'+m.id,kind:'failed',id:m.id,name:m.name||'(unnamed)'};});
-failedItems.forEach(function(r){byKey[r.key]=r;});
-// a snapshot that ran in some browsers or devices but not others: one entry for each place it is missing
-var partial = [];
-snaps.forEach(function(s){s.missingIn.forEach(function(env,i){var p={key:'p:'+s.id+':'+i,kind:'partial',id:s.id,name:s.name,snap:s,env:env};byKey[p.key]=p;partial.push(p);});});
-var MISSING_COUNT = removed.length+partial.length;
-
-// ---- review state, counted from the snapshots so the banner, the cards and the list always agree
-function rstate(s){return s.review==='changes_requested'?'cr':(s.review==='approved'||s.review==='auto_approved')?'ap':'un';}
-var NCHANGED=0,NNEW=0,NUNCH=0,RV={cr:0,un:0,ap:0,newUn:0,bugs:0},seenStates={};
-snaps.forEach(function(s){
-  if(s.status==='changed'){NCHANGED++;RV[rstate(s)]++;seenStates[rstate(s)]=1;}
-  else if(s.status==='new'){NNEW++;if(rstate(s)!=='ap') RV.newUn++;seenStates[rstate(s)]=1;}
-  else if(s.status==='unchanged'){NUNCH++;}
-  if((s.status==='changed'||s.status==='new')&&s.bug) RV.bugs++;
-});
-var PENDING = RV.un+RV.newUn;
-var MIXED = Object.keys(seenStates).length>1;
-var FRESH = !RV.cr && !RV.ap;
-
-var state = {view:'summary', q:'', browser:'', devOpen:false, devQ:'', bugs:false, status:'', collapsed:{unchanged:true}, mode:'side', overlay:true, env:null, showAll:false, missEnv:'', covQ:'', covInc:false};
-
-// ---- top bar
-(function(){
-  $('title').textContent = 'Percy build report' + (B.number!=null?' · Build #'+B.number:'') + (B.branch?' · '+B.branch:'');
-  var chip=$('stateChip'), txt, cls='';
-  if(B.state==='failed'){txt='Build failed';cls='crit';}
-  else if(NCHANGED+NNEW===0){txt='No changes';cls='ok';}
-  else if(FRESH){txt=PENDING+' to review';cls='info';}
-  else if(RV.cr){txt='Changes requested';cls='crit';}
-  else if(PENDING){txt=PENDING+' not reviewed';cls='warn';}
-  else {txt='Approved';cls='ok';}
-  chip.textContent=txt; chip.className='chip-state '+cls;
-  $('generated').textContent='Data taken '+when(R.meta&&R.meta.generatedAt);
-  var ob=$('openBuild'); var u=safeUrl(B.dashboardUrl||B.webUrl); if(u){ob.href=u;}else{ob.hidden=true;}
-})();
-
-// ---- sidebar controls
-(function(){
-  var groups=[['changed','Changed',NCHANGED],['new','New',NNEW],['missing','Missing',MISSING_COUNT],['unchanged','Unchanged',NUNCH]];
-  $('jump').innerHTML=groups.map(function(g){return '<button class="jc'+(g[0]==='missing'&&g[2]?' warn':'')+'" data-jump="'+g[0]+'" aria-label="'+g[1]+': '+g[2]+'"><b>'+g[2]+'</b>'+g[1]+'</button>';}).join('');
-  if(AUTO){
-    $('browser').setAttribute('aria-label','Filter by device'); fillDevices('');
-    if(ENVS.length>10){$('devRow').hidden=false; $('devRow').appendChild($('browser'));}
-  } else {
-    $('browser').innerHTML='<option value="">All browsers</option>'+BROWSERS.slice().sort().map(function(n){return '<option>'+esc(n)+'</option>';}).join('');
+/* ---------- state ---------- */
+let mode = MODE, fBrowser = '', fSearch = '', bugsOnly = false, fStatus = '';
+let sel = {kind:'overview'}, cellIdx = 0, view = 'sbs', diffOn = true, notesOpen = false;
+const NOTES_SHOWN = 3;
+const collapsed = {changed:false, new:false, missing:false, unchanged:true};
+const statusOf = s => s.st;
+const reviewerOf = () => null; // Percy records the reviewer for the build, not for each snapshot
+const ITEMS = () => [...CHANGED, ...NEW];
+const PILL = {rejected:['p-cr','Rejected'], changes_requested:['p-cr','Changes requested'], unreviewed:['p-un','Not reviewed'], approved:['p-ap','Approved']};
+const pill = st => `<span class="pill ${PILL[st][0]}">${PILL[st][1]}</span>`;
+const cellLabel = c => POA ? (c.noBrowser ? `${c.dev || c.b} · ${osName(c)}` : c.dev ? `${c.dev} · ${c.b}` : `${c.b}${c.bv ? ' ' + c.bv : ''} · ${osName(c)}`) : `${c.b} ${c.w}px`;
+const cellWhere = c => POA ? `on ${cellLabel(c)}` : `in ${c.b} at ${c.w}px`;
+const missPill = c => POA ? `Missing on ${cellLabel(c)}` : `Missing in ${c.b} ${c.w}px`;
+const isBug = s => s.cells.some(c => c.ai && c.ai.some(a => a.bug));
+const mixed = () => new Set(ITEMS().map(statusOf)).size > 1;
+function summarizeCells(cells){
+  if (!cells.length) return 'No pixel changes';
+  if (POA) {
+    if (cells.length === CELLS.length) return 'All devices';
+    if (cells.length <= 2) return cells.map(cellLabel).join(', ');
+    const fam = APP ? [] : [...new Set(cells.map(c => c.b))];
+    if (cells.every(c => c.mobile)) return `${cells.length} mobile devices` + (fam.length === 1 ? ' · ' + fam[0] : '');
+    if (cells.every(c => !c.mobile)) return `${cells.length} desktop browsers` + (fam.length === 1 ? ' · ' + fam[0] : '');
+    return (fam.length === 1 ? fam[0] + ' · ' : '') + `${cells.length} of ${CELLS.length} devices`;
   }
-  var chips='<button class="chip" data-bugs aria-pressed="false">Potential bugs</button>';
-  if(MIXED){chips+=[['changes_requested','Changes requested','cr'],['unreviewed','Not reviewed','un'],['approved','Approved','ap']].map(function(c){return '<button class="chip" data-status="'+c[2]+'" aria-pressed="false">'+c[1]+'</button>';}).join('');}
-  $('chips').innerHTML=chips;
-})();
-
-/** Device filter, grouped by OS; the search box narrows the options. */
-function fillDevices(q){
-  q=(q||'').toLowerCase(); var by={};
-  ENVS.forEach(function(k){var e=envInfo[k]; if(q && k.toLowerCase().indexOf(q)<0) return; (by[e.group]=by[e.group]||[]).push(e);});
-  var h='<option value="">All devices ('+ENVS.length+')</option>';
-  Object.keys(by).sort(groupOrder).forEach(function(o){h+='<optgroup label="'+esc(o)+'">'+by[o].sort(function(a,b){return a.env.localeCompare(b.env,undefined,{numeric:true});}).map(function(e){return '<option value="'+esc(e.env)+'"'+(state.browser===e.env?' selected':'')+'>'+esc(e.env)+'</option>';}).join('')+'</optgroup>';});
-  $('browser').innerHTML=h;
+  if (cells.length === CELLS.length) return 'All browsers and widths';
+  const byB = {}; cells.forEach(c => (byB[c.b] = byB[c.b] || []).push(c.w));
+  const bs = Object.keys(byB);
+  if (bs.every(b => byB[b].length === WIDTHS.length)) return bs.join(', ') + ' · all widths';
+  const ws = [...new Set(cells.map(c=>c.w))];
+  if (bs.length === BROWSERS.length && ws.length === 1) return 'All browsers · ' + ws[0] + 'px';
+  return cells.map(cellLabel).join(', ');
+}
+function counts(){
+  const c = {cr:0, rj:0, un:0, ap:0, newUn:0, bugs:ITEMS().filter(isBug).length};
+  CHANGED.forEach(s => { const st = statusOf(s); c[st==='rejected'?'rj':st==='changes_requested'?'cr':st==='unreviewed'?'un':'ap']++; });
+  NEW.forEach(s => { if (statusOf(s) !== 'approved') c.newUn++; });
+  return c;
 }
 
-// ---- list (windowed: only visible rows are in the page)
-var HEIGHTS={gh:34,thumb:60,text:38}, rows=[], offs=[], navKeys=[];
-var STATUS_ORDER={cr:0,un:1,ap:2};
-function summarize(s){
-  var infos=s.comparisons.filter(function(c){return c.changed;}).map(function(c){return envInfo[c.environment];});
-  if(!infos.length) return '';
-  if(infos.length===ENVS.length) return AUTO?'All devices':'All browsers and widths';
-  var fam=uniq(infos.map(function(e){return e.browser;}));
-  if(AUTO){
-    if(infos.length<=2) return infos.map(function(e){return e.env;}).join(', ');
-    var allMobile=infos.every(function(e){return e.mobile;}), allDesk=infos.every(function(e){return !e.mobile;});
-    if(allMobile) return infos.length+' mobile devices'+(fam.length===1?' · '+fam[0]:'');
-    if(allDesk) return infos.length+' desktop browsers'+(fam.length===1?' · '+fam[0]:'');
-    return (fam.length===1?fam[0]+' · ':'')+infos.length+' of '+ENVS.length+' devices';
-  }
-  var byB={}; infos.forEach(function(e){(byB[e.browser]=byB[e.browser]||[]).push(e.width);});
-  var bs=Object.keys(byB);
-  if(bs.every(function(b){return byB[b].length===WIDTHS.length;})) return bs.join(', ')+' · all widths';
-  var ws=uniq(infos.map(function(e){return e.width;}));
-  if(bs.length===BROWSERS.length && ws.length===1) return 'All browsers · '+ws[0]+'px';
-  return infos.map(function(e){return e.browser+' '+e.width+'px';}).join(', ');
+/* ---------- sidebar model ---------- */
+const JUMPS = [['changed','Changed'],['new','New'],['missing','Missing'],['unchanged','Unchanged']];
+const GROUPS = FAILED.length ? [...JUMPS, ['failed','Failed']] : JUMPS;
+const TOTALS = {changed:CHANGED.length, new:NEW.length, missing:MISSING_COUNT, unchanged:UNCHANGED.length, failed:FAILED.length};
+const cellOk = c => !fBrowser || (POA ? c.key === fBrowser : c.b === fBrowser);
+function groups(){
+  const order = {rejected:0, changes_requested:0, unreviewed:1, approved:2}, ms = mixed(), q = fSearch;
+  const snapOk = s => (!bugsOnly || isBug(s)) && (!fStatus || statusOf(s) === fStatus) && (!fBrowser || s.cells.some(cellOk)) && (!q || (s.name + ' ' + s.path).toLowerCase().includes(q));
+  const nameOk = n => !bugsOnly && !fStatus && (!q || n.toLowerCase().includes(q));
+  const changed = CHANGED.filter(snapOk).sort((a,b) => (ms ? order[statusOf(a)] - order[statusOf(b)] : 0) || (isBug(b) - isBug(a)) || (b.max - a.max));
+  return {
+    changed: changed.map(s => ({key:'s'+s.id, kind:'snap', g:'changed', s})),
+    new: NEW.filter(snapOk).map(s => ({key:'s'+s.id, kind:'snap', g:'new', s})),
+    missing: MISSING_LIST.filter(r => nameOk(r.name) && (r.kind === 'removed' || cellOk(r.c))).map(r => ({key:'m'+r.i, kind:'miss', g:'missing', r})),
+    unchanged: UNCHANGED.filter(nameOk).map(n => ({key:'u'+unchangedId[n], kind:'unch', g:'unchanged', name:n})),
+    failed: FAILED.filter(f => nameOk(f.name)).map(f => ({key:'f'+f.id, kind:'fail', g:'failed', f})),
+  };
 }
-function groupItems(){
-  var q=state.q.toLowerCase(), br=state.browser;
-  function ok(s){
-    if(q && s.search.indexOf(q)<0) return false;
-    if(br && !s.comparisons.some(function(c){return (AUTO?c.environment:c.browser)===br && (c.changed||s.status==='unchanged');})) return false;
-    if(state.bugs && !s.bug) return false;
-    if(state.status && (s.status==='changed'||s.status==='new') && rstate(s)!==state.status) return false;
-    return true;
-  }
-  function nameOk(n){return !q || (n||'').toLowerCase().indexOf(q)>=0;}
-  var changed=snaps.filter(function(s){return s.status==='changed'&&ok(s);}).sort(function(a,b){return (MIXED?STATUS_ORDER[rstate(a)]-STATUS_ORDER[rstate(b)]:0)||(b.bug-a.bug)||(b.maxDiff-a.maxDiff);});
-  var added=snaps.filter(function(s){return s.status==='new'&&ok(s);});
-  var miss=removed.filter(function(r){return !state.status&&!state.bugs&&nameOk(r.name);}).concat(partial.filter(function(p){return !state.status&&!state.bugs&&(!q||p.snap.search.indexOf(q)>=0)&&(!br||(AUTO?p.env===br:envInfo[p.env]&&envInfo[p.env].browser===br));}));
-  var failed=failedItems.filter(function(r){return nameOk(r.name);});
-  var unch=snaps.filter(function(s){return s.status==='unchanged'&&ok(s);});
-  return [['changed','Changed',changed],['new','New',added],['missing','Missing',miss],['failed','Failed',failed],['unchanged','Unchanged',unch]];
-}
-function layout(){
-  rows=[];navKeys=[];
-  var filtered=!!(state.q||state.browser||state.bugs||state.status);
-  var totals={changed:NCHANGED,new:NNEW,missing:MISSING_COUNT,failed:failedItems.length,unchanged:NUNCH};
-  groupItems().forEach(function(g){
-    if(!g[2].length && !(filtered&&totals[g[0]])) return;
-    rows.push({t:'gh',g:g[0],label:g[1],n:g[2].length,total:totals[g[0]],filtered:filtered});
-    if(state.collapsed[g[0]]) return;
-    if(!g[2].length){rows.push({t:'none'});return;}
-    g[2].forEach(function(it){rows.push({t:'it',g:g[0],it:it});navKeys.push(it.key);});
-  });
-  var y=0; offs=rows.map(function(r){var h=rowH(r);var o=y;y+=h;return o;});
-  $('listInner').style.height=y+'px';
-  render();
-  if(!rows.length){$('listInner').innerHTML='<div class="empty">No snapshots match.</div>';}
-}
-function rowH(r){return r.t==='gh'?HEIGHTS.gh:r.t==='none'?HEIGHTS.text:(r.g==='changed'||r.g==='new')?HEIGHTS.thumb:HEIGHTS.text;}
-function render(){
-  var list=$('list'), top=list.scrollTop, bottom=top+list.clientHeight+120, i=0, lo=0, hi=rows.length-1;
-  while(lo<hi){var mid=(lo+hi)>>1; if(offs[mid]+rowH(rows[mid])<top-120) lo=mid+1; else hi=mid;}
-  i=lo; var out='';
-  for(;i<rows.length && offs[i]<bottom;i++){out+=rowHtml(rows[i],offs[i]);}
-  if(rows.length) $('listInner').innerHTML=out;
-}
-var STATUS_TEXT={cr:'Changes requested',un:'Not reviewed',ap:'Approved'};
-function rowHtml(r,top){
-  var st='style="top:'+top+'px;height:'+rowH(r)+'px"';
-  if(r.t==='none') return '<div class="row" '+st+'><div class="empty" style="padding:8px 12px">'+(r.filtered?'None match the filters':'None in this build')+'</div></div>';
-  if(r.t==='gh'){var warn=r.g==='missing'&&r.total?' warn':'';var ct=r.filtered?r.n+' of '+r.total:r.n;return '<div class="row" '+st+'><button class="gh'+warn+'" data-g="'+r.g+'" aria-expanded="'+!state.collapsed[r.g]+'"><span>'+esc(r.label)+'</span><span>'+ct+' '+(state.collapsed[r.g]?'&#9656;':'&#9662;')+'</span></button></div>';}
-  var it=r.it, cur=state.view===it.key;
-  if(r.g==='changed'||r.g==='new'){
-    var c=it.tabs[0], img=c&&(c.head), src=img?safeUrl(img.url):'';
-    var meta=[];
-    if(it.bug) meta.push('<span style="color:var(--crit)">Potential bug</span>');
-    if(MIXED) meta.push(esc(STATUS_TEXT[rstate(it)]));
-    if(it.status==='new') meta.push('New');
-    else{var sm=summarize(it); meta.push(esc((sm||'No pixel changes')+(it.newDev?' · new on '+plural(it.newDev,AUTO?'device':'browser or width'):'')));}
-    return '<div class="row" '+st+'><button class="it" data-key="'+esc(it.key)+'" aria-current="'+cur+'"><span class="th" aria-hidden="true">'+(src?'<img loading="lazy" alt="" src="'+esc(src)+'">':'')+'</span><span class="tx"><span class="nm">'+esc(it.name)+'</span><span class="sub">'+meta.join(' · ')+'</span></span><span class="rt">'+(it.bug?'<span class="dot" title="Potential bug"></span>':'')+(it.status==='new'||!it.maxDiff?'':'<span class="num">'+pct(it.maxDiff)+'</span>')+'</span></button></div>';
-  }
-  var sub2 = it.kind==='removed'?'Not in this build':it.kind==='partial'?(AUTO?'Missing on ':'Missing in ')+labelOf(it.env):it.kind==='failed'?'Failed to render':'';
-  var warnTxt = it.kind==='removed'||it.kind==='partial';
-  return '<div class="row" '+st+'><button class="it" data-key="'+esc(it.key)+'" aria-current="'+cur+'"><span class="tx"><span class="nm" style="font-weight:500">'+esc(it.name)+'</span>'+(sub2?'<span class="sub"'+(warnTxt?' style="color:var(--warn)"':'')+'>'+esc(sub2)+'</span>':'')+'</span></button></div>';
-}
+const flat = G => GROUPS.flatMap(([g]) => G[g]);
 
-// ---- main views
-function link(u,label){u=safeUrl(u);return u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';}
-/** keep=true re-draws the same view in place (mode, overlay, tab, "show all"), keeping scroll position. */
-function show(view,keep){
-  var scroll=$('main').scrollTop;
-  state.view=view; if(!keep) state.showAll=false;
-  var mw=$('mw');
-  if(view==='summary') mw.innerHTML=summaryHtml();
-  else if(view==='missing') mw.innerHTML=missingViewHtml();
-  else if(view==='coverage') mw.innerHTML=coverageHtml();
-  else { var it=byKey[view]; mw.innerHTML = !it ? summaryHtml() : it.kind==='removed'||it.kind==='partial'?missItemHtml(it):it.kind==='failed'?failedHtml(it):snapHtml(it); }
-  $('ovBtn').setAttribute('aria-current', String(view==='summary'));
-  $('main').scrollTop=keep?scroll:0; render();
-}
-function cta(){var u=safeUrl(B.dashboardUrl||B.webUrl);return u?'<a class="cta" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Review in Percy</a>':'';}
-function verdict(cls,icon,title,text,extra){return '<section class="verdict v-'+cls+'"><div class="ic" aria-hidden="true">'+esc(icon)+'</div><div><h1>'+esc(title)+'</h1><p>'+text+'</p></div>'+(extra||'')+'</section>';}
-function verdictHtml(){
-  if(B.state==='failed') return verdict('crit','!','Build failed',esc(B.failureReason||'Percy reported that this build failed.'));
-  if(NCHANGED+NNEW===0) return verdict('ok','✓','No visual changes','Every snapshot matches its baseline.');
-  var all=NCHANGED+NNEW;
-  if(FRESH) return verdict('info',PENDING,plural(PENDING,'visual change')+' to review',NCHANGED+' changed and '+NNEW+' new snapshots. '+RV.bugs+(RV.bugs===1?' is':' are')+' flagged as potential bugs.',cta());
-  if(RV.cr) return verdict('crit','!','Changes requested on '+plural(RV.cr,'snapshot'),'Not ready for sign-off. '+PENDING+' more '+(PENDING===1?'snapshot is':'snapshots are')+' not reviewed yet.',cta());
-  if(PENDING) return verdict('warn','?',plural(PENDING,'snapshot')+' not reviewed yet',RV.ap+' changes approved. Review the rest in Percy, then generate this report again for sign-off.',cta());
-  return verdict('ok','✓','Approved'+(B.approvedBy?' by '+B.approvedBy:'')+(B.approvedAt?' on '+when(B.approvedAt):''),'All '+all+' changed and new snapshots are approved. '+NUNCH+' snapshots unchanged.');
-}
-function kv(k,v,raw){return v?'<dt>'+esc(k)+'</dt><dd>'+(raw?v:esc(v))+'</dd>':'';}
-function reviewText(){
-  if(B.state==='failed') return 'Build failed';
-  if(NCHANGED+NNEW===0) return 'Nothing to review';
-  if(FRESH) return 'Not reviewed yet';
-  if(RV.cr) return 'Changes requested';
-  if(PENDING) return 'In progress';
-  return 'Approved'+(B.approvedBy?' by '+B.approvedBy:'');
-}
-function coverageTitle(){return AUTO?'Devices and browsers':'Browsers and widths';}
-function coverageSub(){
-  var mix;
-  if(AUTO){var mob=ENVS.filter(function(k){return envInfo[k].mobile;}).length, desk=ENVS.length-mob; mix=[desk?desk+' desktop':'',mob?mob+' mobile':''].filter(Boolean).join(', ');}
-  else mix=ENVS.length===BROWSERS.length*WIDTHS.length?BROWSERS.length+' browsers × '+WIDTHS.length+' widths':plural(ENVS.length,'combination');
-  return esc(mix+' · '+num(SCREENS)+' screenshots')+(SHORT.length?' · <span class="amber">'+SHORT.length+' incomplete</span>':'');
-}
-function summaryHtml(){
-  var h=verdictHtml();
-  var path=(B.webUrl||'').split('/').filter(Boolean); var project=path.length>4?path[4]:'';
-  var sha=B.commitSha?'<span class="mono">'+esc(String(B.commitSha).slice(0,7))+'</span>'+(B.commitMessage?' · '+esc(String(B.commitMessage).split('\n')[0].slice(0,120)):''):'';
-  var base=B.baseNumber!=null?link(B.baseDashboardUrl||B.baseWebUrl,'Build #'+B.baseNumber)+(B.baseBranch?' on <span class="mono">'+esc(B.baseBranch)+'</span>':''):'';
-  var span=B.startedAt?when(B.startedAt)+(B.finishedAt?' – '+when(B.finishedAt):''):when(B.finishedAt);
-  h+='<section class="card"><h2>Build details</h2><dl class="kv">'
-    +kv('Project',project)+kv('Build',B.number!=null?link(B.dashboardUrl||B.webUrl,'#'+B.number):'',true)
-    +kv('Branch',B.branch)+kv('Commit',sha,true)+kv('Compared with',base,true)+kv('Started · finished',span)
-    +(B.type==='automate'?kv('Captured with','Percy on Automate'):'')+kv('Review',reviewText())
-    +(B.state&&B.state!=='finished'&&B.state!=='failed'?kv('State',B.state):'')
-    +(B.partial?kv('Note','Partial build: removed snapshots are not listed.'):'')+'</dl></section>';
-  var changedSub=FRESH?plural(RV.bugs,'potential bug'):[RV.cr&&RV.cr+' changes requested',RV.un&&RV.un+' not reviewed',RV.ap&&RV.ap+' approved'].filter(Boolean).join(' · ');
-  var tiles=[
-    ['changed','Changed',NCHANGED,esc(changedSub),false],
-    ['new','New',NNEW,'No baseline yet',false],
-    ['missing','Missing',MISSING_COUNT,esc(partial.length+(AUTO?' on some devices':' in some browsers')+' · '+removed.length+' since baseline'),MISSING_COUNT>0],
-    ['unchanged','Unchanged',NUNCH,'Match the baseline',false]];
-  if(S.failed) tiles.push(['failed','Failed',S.failed,'Percy could not render them',false]);
-  tiles.push(['coverage',coverageTitle(),ENVS.length,coverageSub(),false]);
-  h+='<section class="card"><h2>Summary</h2><div class="tiles">'+tiles.map(function(t){return '<button class="tile'+(t[4]?' warn':'')+'" data-jump="'+t[0]+'"><span class="k">'+esc(t[1])+'<i aria-hidden="true">→</i></span><span class="v num">'+t[2]+'</span><span class="s">'+t[3]+'</span></button>';}).join('')+'</div>'
-    +'<p class="hint">Press <kbd>↓</kbd> or pick a snapshot on the left to start. Changed snapshots are listed with potential bugs first, then by size of change.</p></section>';
-  h+='<footer class="about"><span>Data from Percy as of '+esc(utc(R.meta.generatedAt))+'. Reviews made after this time are not included; generate the report again to capture them.</span>'
-    +'<span>'+(R.meta.imagesBundled?'Screenshots are in the images folder next to this file. Keep the folder with the report.':'Screenshots load from Percy and need internet. Generate the report with <code>--self-contained</code> or <code>--zip</code> for an offline copy.')+' Percy build report '+esc(R.meta.version)+'</span></footer>';
-  return h;
-}
-
-// ---- coverage view
-function covOk(e){
-  if(state.covInc && !e.miss) return false;
-  var q=state.covQ.trim().toLowerCase();
-  return !q||[e.device,e.group,e.os,e.browser,e.version,e.width+'px'].filter(Boolean).join(' ').toLowerCase().indexOf(q)>=0;
-}
-function cnt(e){return e.miss?'<button class="linkbtn short num" data-covmiss="'+esc(e.env)+'" title="See what is missing">'+(TOTAL-e.miss)+' / '+TOTAL+'</button>':TOTAL+' / '+TOTAL;}
-function coverageTable(){
-  var list=ENVS.map(function(k){return envInfo[k];});
-  var shown=list.filter(covOk);
-  if(!shown.length) return '<tbody><tr><td colspan="6" class="small">'+(AUTO?'No devices match':'No combinations match')+'</td></tr></tbody>';
-  if(AUTO){
-    var groups=uniq(list.map(function(e){return e.group;})).sort(groupOrder);
-    return '<thead><tr><th>Device</th><th>Browser</th><th>OS</th><th class="r">Width</th><th class="r">Screenshots</th><th class="r">Changed</th></tr></thead><tbody>'+groups.map(function(g){
-      var all=list.filter(function(e){return e.group===g;}), sh=all.filter(covOk); if(!sh.length) return '';
-      return '<tr class="og"><td colspan="6">'+esc(g)+' · '+(sh.length===all.length?all.length:sh.length+' of '+all.length)+'</td></tr>'+sh.sort(function(a,b){return a.env.localeCompare(b.env,undefined,{numeric:true});}).map(function(e){
-        return '<tr><td>'+esc(e.device||'Desktop')+'</td><td>'+(e.device&&e.browser===e.device?'—':esc(e.browser+(e.version?' '+e.version:'')))+'</td><td>'+esc(e.os||'')+'</td><td class="r num">'+e.width+'px</td><td class="r num">'+cnt(e)+'</td><td class="r num">'+e.changed+'</td></tr>';}).join('');
-    }).join('')+'</tbody>';
-  }
-  var byB=uniq(list.map(function(e){return e.browser+'\u0001'+(e.version||'');}));
-  return '<thead><tr><th>Width</th><th class="r">Screenshots</th><th class="r">Changed</th></tr></thead><tbody>'+byB.sort().map(function(b){
-    var nm=b.split('\u0001'), sh=shown.filter(function(e){return e.browser===nm[0]&&(e.version||'')===nm[1];}); if(!sh.length) return '';
-    return '<tr class="og"><td colspan="3">'+esc(nm[0]+(nm[1]?' '+nm[1]:''))+'</td></tr>'+sh.sort(function(a,b){return a.width-b.width;}).map(function(e){
-      return '<tr><td class="num">'+e.width+'px</td><td class="r num">'+cnt(e)+'</td><td class="r num">'+e.changed+'</td></tr>';}).join('');
-  }).join('')+'</tbody>';
-}
-function coverageHtml(){
-  var n=SHORT.length, unit=AUTO?(n===1?'device is':'devices are'):(n===1?'combination is':'combinations are');
-  var tools=ENVS.length>10?'<div class="fl"><input type="search" id="covQ" placeholder="'+(AUTO?'Search device, OS or browser':'Search browser or width')+'" aria-label="Search coverage" value="'+esc(state.covQ)+'">'+(n?'<button class="chip" id="covInc" aria-pressed="'+state.covInc+'">Only incomplete ('+n+')</button>':'')+'</div>':'';
-  return '<section class="card"><div class="sec-h"><h2>'+coverageTitle()+'</h2><p class="num">'+TOTAL+' snapshots · '+num(SCREENS)+' screenshots across '+(AUTO?plural(ENVS.length,'device')+' and browsers':(ENVS.length===BROWSERS.length*WIDTHS.length?BROWSERS.length+' browsers and '+WIDTHS.length+' widths':plural(ENVS.length,'browser and width combination')))+'</p></div>'
-    +'<p style="margin:0">'+(n?'<span class="short">'+n+' '+unit+' missing screenshots.</span> Select a count to see which snapshots.':'Every snapshot has a screenshot '+(AUTO?'on':'in')+' every '+(AUTO?'device':'browser and width')+'.')+'</p>'
-    +tools+'<div style="overflow:auto"><table class="t" id="covTable">'+coverageTable()+'</table></div></section>';
-}
-
-// ---- missing view
-function missPill(env){return (AUTO?'Missing on ':'Missing in ')+labelOf(env);}
-function missingViewHtml(){
-  var list=state.missEnv?partial.filter(function(p){return p.env===state.missEnv;}):removed.concat(partial);
-  var head=state.missEnv?list.length+' missing '+(AUTO?'on':'in')+' '+esc(labelOf(state.missEnv))+' · <button class="linkbtn" data-clearmiss>Show all '+MISSING_COUNT+'</button>':MISSING_COUNT+' snapshots have no screenshot '+(AUTO?'on at least one device':'in at least one browser or width');
-  var rowsH=list.map(function(r){
-    if(r.kind==='partial'){var other=ENVS.length-r.snap.missingIn.length;
-      return '<div class="mrow"><div><a class="nm2" href="#" data-open="'+esc(r.key)+'">'+esc(r.name)+'</a><div class="sub2"><span class="flag warn">'+esc(missPill(r.env))+'</span><span>Captured '+(AUTO?'on the other '+plural(other,'device'):'in the other '+plural(other,'browser and width combination'))+'</span></div></div>'+link(r.snap.dashboardUrl,'View in Percy')+'</div>';}
-    return '<div class="mrow"><div><a class="nm2" href="#" data-open="'+esc(r.key)+'">'+esc(r.name)+'</a><div class="sub2"><span class="flag warn">Not in this build</span>'+(B.baseNumber!=null?'<span>It was in the baseline build #'+B.baseNumber+'</span>':'')+'</div></div>'+link(B.baseDashboardUrl||B.baseWebUrl,'View baseline')+'</div>';
+function renderSidebar(){
+  const G = groups(), filtered = !!(fSearch || fBrowser || bugsOnly || fStatus);
+  $('ovBtn').setAttribute('aria-current', sel.kind === 'overview');
+  $('jump').innerHTML = JUMPS.map(([g, l]) => `<button class="jc${g==='missing' && MISSING_COUNT ? ' warn' : ''}" data-jump="${g}" aria-label="${l}: ${TOTALS[g]}"><b>${TOTALS[g]}</b>${l}</button>`).join('');
+  const chips = [['bugs','Potential bugs', bugsOnly]];
+  if (mixed()) chips.push(...(ITEMS().some(s => statusOf(s) === 'rejected') ? [['rejected','Rejected', fStatus==='rejected']] : []), ['changes_requested','Changes requested', fStatus==='changes_requested'],['unreviewed','Not reviewed', fStatus==='unreviewed'],['approved','Approved', fStatus==='approved']);
+  else fStatus = '';
+  $('chips').innerHTML = chips.map(([f,l,on]) => `<button class="chip" data-chip="${f}" aria-pressed="${on}">${l}</button>`).join('');
+  const ms = mixed();
+  $('sbList').innerHTML = GROUPS.map(([g, l]) => {
+    const items = G[g], open = !collapsed[g];
+    const ct = filtered ? `${items.length} of ${TOTALS[g]}` : TOTALS[g];
+    let h = `<div class="gh" id="g-${g}"><button class="gt${g==='missing' && MISSING_COUNT ? ' warn' : ''}" data-g="${g}" aria-expanded="${open}"><span class="chev" aria-hidden="true">▸</span>${l}<span class="ct">${ct}</span></button></div>`;
+    if (!open) return h;
+    if (!items.length) return h + `<div class="none">${filtered ? 'None match the filters' : 'None in this build'}</div>`;
+    return h + items.map(it => {
+      const cur = sel.key === it.key;
+      if (it.kind === 'snap') {
+        const s = it.s, st = statusOf(s);
+        const meta = [isBug(s) ? '<span style="color:var(--crit)">Potential bug</span>' : '', ms ? PILL[st][1] : '', s.isNew ? 'New' : esc(summarizeCells(s.cells))].filter(Boolean).join(' · ');
+        return `<button class="it" data-key="${it.key}" aria-current="${cur}"><span class="th" aria-hidden="true">${thumb(s)}</span><span class="tx"><span class="nm">${esc(s.name)}</span><span class="mt">${meta}</span></span><span class="rt">${isBug(s) ? '<span class="dot" aria-hidden="true"></span>' : ''}${s.isNew ? '' : s.max.toFixed(2) + '%'}</span></button>`;
+      }
+      if (it.kind === 'miss') {
+        const r = it.r;
+        return `<button class="it text" data-key="${it.key}" aria-current="${cur}"><span class="tx"><span class="nm">${esc(r.name)}</span><span class="mt" style="color:var(--warn)">${r.kind === 'browser' ? esc(missPill(r.c)) : 'Not in this build'}</span></span><span class="rt"></span></button>`;
+      }
+      if (it.kind === 'fail') return `<button class="it text" data-key="${it.key}" aria-current="${cur}"><span class="tx"><span class="nm">${esc(it.f.name)}</span><span class="mt" style="color:var(--crit)">Failed to render</span></span><span class="rt"></span></button>`;
+      return `<button class="it text" data-key="${it.key}" aria-current="${cur}"><span class="tx"><span class="nm" style="font-weight:400">${esc(it.name)}</span></span><span class="rt"></span></button>`;
+    }).join('');
   }).join('');
-  return '<section class="card"><div class="sec-h"><h2>Missing screenshots</h2><p>'+head+'</p></div>'
-    +(MISSING_COUNT?'<div>'+rowsH+'</div>':'<p class="hint" style="margin:0">Every snapshot has a screenshot '+(AUTO?'on':'in')+' every '+(AUTO?'device':'browser and width')+'.</p>')
-    +'<p class="hint">Screenshot counts for each '+(AUTO?'device':'browser and width')+' are in <button class="linkbtn" data-jump="coverage">'+coverageTitle()+'</button>.'+(B.partial?' This is a partial build, so snapshots removed from the baseline are not listed.':'')+'</p></section>';
 }
-function posOf(it){
-  var g=null; groupItems().forEach(function(x){var i=x[2].indexOf(it); if(i>=0) g={n:i+1,of:x[2].length};}); return g;
-}
-function navBtns(){return '<button class="btn" data-nav="-1">&uarr; Prev</button><button class="btn" data-nav="1">Next &darr;</button>';}
-function crumb(label,it){var p=posOf(it);return '<span class="crumb">'+label+(p?' · '+p.n+' of '+p.of:'')+'</span>';}
-function missItemHtml(it){
-  var isPartial=it.kind==='partial';
-  var act=isPartial?link(it.snap.dashboardUrl,'View in Percy'):link(B.baseDashboardUrl||B.baseWebUrl,'View baseline in Percy');
-  var msg=isPartial?'This snapshot has no screenshot '+(AUTO?'on ':'in ')+esc(labelOf(it.env))+'. It was captured '+(AUTO?'on the other '+plural(ENVS.length-it.snap.missingIn.length,'device'):'in the other '+plural(ENVS.length-it.snap.missingIn.length,'browser and width combination'))+'.'
-    :'This snapshot was in the baseline build'+(B.baseNumber!=null?' #'+B.baseNumber:'')+' but is not in this build. Check whether the test was removed on purpose.';
-  return '<div class="sv-h"><div class="ttl">'+crumb('Missing',it)+'<h1>'+esc(it.name)+' <span class="flag warn">'+esc(isPartial?missPill(it.env):'Not in this build')+'</span></h1></div><div class="acts">'+act+navBtns()+'</div></div><section class="card"><p style="margin:0">'+msg+'</p></section>';
-}
-function failedHtml(r){return '<div class="sv-h"><div class="ttl"><h1>'+esc(r.name)+' <span class="flag crit">Failed</span></h1></div><div class="acts">'+link(B.dashboardUrl||B.webUrl,'Open build in Percy')+'</div></div><section class="card">Percy could not render this snapshot.</section>';}
 
-// ---- snapshot view
-/** The dashboard opens the snapshot, on the selected browser, width or device, only when its filter code is in the link. */
-function viewUrl(s,c){return c&&c.viewFilter&&s.dashboardUrl?s.dashboardUrl+'&si='+s.id+'&f='+c.viewFilter:s.dashboardUrl;}
-function pillFor(s){return MIXED?'<span class="flag '+(rstate(s)==='ap'?'ok':rstate(s)==='cr'?'crit':'neutral')+'">'+esc(STATUS_TEXT[rstate(s)])+'</span>':'';}
-function snapHtml(s){
-  var groupLabel=s.status==='new'?'New':s.status==='unchanged'?'Unchanged':'Changed';
-  var url=safeUrl(s.sourceUrl)&&!AUTO?'<span class="url">'+esc(s.sourceUrl)+'</span>':'';
-  var title='<h1>'+esc(s.name)+(s.status==='new'?' <span class="flag new">New</span>':s.status==='unchanged'?' <span class="flag neutral">Unchanged</span>':'')+(s.bug?' <span class="flag bug">Potential bug</span>':'')+(s.status!=='unchanged'?pillFor(s):'')+'</h1>';
-  function head(act){return '<div class="sv-h"><div class="ttl">'+crumb(groupLabel,s)+title+url+'</div><div class="acts">'+act+navBtns()+'</div></div>';}
-  function btn(u){u=safeUrl(u);return u?'<a class="btn primary" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">View in Percy</a>':'';}
-  if(s.status==='unchanged') return head(btn(s.dashboardUrl))+'<section class="card" style="margin:0">Matches the baseline in all '+s.comparisons.length+' screenshots. The report does not include images for unchanged snapshots.</section>';
-  var tabs=s.tabs.length?s.tabs:s.comparisons;
-  var idx=0; if(state.env){for(var i=0;i<tabs.length;i++){if(tabs[i].environment===state.env){idx=i;break;}}}
-  state.tabIdx=idx; state.curTabs=tabs;
-  var c=tabs[idx];
-  var h=head(btn(viewUrl(s,c)));
-  if(!c) return h+'<section class="card">No screenshots were recorded for this snapshot.</section>';
-  if(AUTO||tabs.length>10) h+=deviceSwitcher(s,tabs,idx);
-  else h+='<div class="tabs" role="tablist" aria-label="Browser and width">'+tabs.map(function(t,i){return '<button class="chip" role="tab" data-tab="'+i+'" aria-selected="'+(i===idx)+'">'+esc(labelOf(t.environment))+(t.newOnDevice?' · new':(t.diffRatio?' · <span class="num">'+pct(t.diffRatio)+'</span>':''))+'</button>';}).join('')+'</div>';
-  var isNew=s.status==='new'||!!c.newOnDevice, mode=isNew?'head':state.mode;
-  h+='<div class="ctl"><div class="seg" role="group" aria-label="View">'+[['side','Side by side'],['base','Baseline'],['head','Current']].map(function(m){return '<button data-mode="'+m[0]+'" aria-pressed="'+(mode===m[0])+'"'+(isNew?' disabled':'')+'>'+m[1]+'</button>';}).join('')+'</div>'
-    +'<button class="sw" id="diffSw" role="switch" aria-checked="'+(state.overlay&&!isNew&&!!c.diff)+'"'+(isNew||!c.diff?' disabled':'')+'><span class="trk" aria-hidden="true"></span>Diff overlay <kbd>d</kbd></button>'
-    +'<span class="hint" style="margin:0">'+(isNew?(s.status==='new'?'New snapshot':'New on this '+(AUTO?'device':'browser or width'))+'. There is no baseline to compare with.':mode==='side'?'Largest diff '+pct(s.maxDiff):'Flip baseline and current with <kbd>←</kbd> <kbd>→</kbd>')+'</span></div>';
-  h+=changesHtml(c,isNew);
-  var baseLbl='Baseline'+(B.baseNumber!=null?' · build #'+B.baseNumber:''), curLbl='This build'+(B.number!=null?' · #'+B.number:'');
-  h+='<div class="panes">';
-  if(mode==='side'||mode==='base') h+=pane(baseLbl,c.base,null,false);
-  if(mode==='side'||mode==='head') h+=pane(curLbl,c.head,(state.overlay&&!isNew)?c.diff:null,state.overlay&&!isNew&&!!c.diff);
-  h+='</div>';
-  var rest=s.comparisons.length-s.tabs.length;
-  if(!isNew&&rest>0) h+='<p class="small">Unchanged '+(AUTO?'on':'in')+' the other '+rest+' '+(AUTO?'devices':'screenshots')+' of this snapshot.</p>';
-  return h;
+/* ---------- main views ---------- */
+function stateChip(){
+  const c = counts(), pending = c.un + c.newUn;
+  if (B.state === 'failed') return `<span class="pill p-cr">Build failed</span>`;
+  if (B.reviewState === 'rejected') return `<span class="pill p-cr">Rejected</span>`;
+  if (!CHANGED.length && !NEW.length) return `<span class="pill p-ap">No changes</span>`;
+  if (mode === 'fresh') return `<span class="pill p-neu num">${pending} to review</span>`;
+  if (c.rj) return `<span class="pill p-cr">Rejected</span>`;
+  if (c.cr) return `<span class="pill p-cr">Changes requested</span>`;
+  if (pending) return `<span class="pill p-un">${pending} not reviewed</span>`;
+  return `<span class="pill p-ap">Approved</span>`;
 }
-function deviceSwitcher(s,tabs,idx){
-  var c=tabs[idx], e=envInfo[c.environment], pc=parts(c);
-  var isNew=s.status==='new';
-  var h='<div class="dsw"><button class="btn" data-devtoggle aria-haspopup="dialog" aria-expanded="'+state.devOpen+'" aria-label="Choose '+(AUTO?'device':'browser and width')+'">'+osBadge(e)+'<span class="lbl"><b>'+esc(pc.p)+'</b> <span class="muted">'+esc(pc.s.replace(/^· /,''))+' · '+c.width+'px</span></span>'
-    +'<span class="meta2">'+(c.newOnDevice?'new · ':(c.diffRatio?pct(c.diffRatio)+' · ':''))+(idx+1)+' of '+tabs.length+'</span><span aria-hidden="true">&#9662;</span></button>';
-  if(state.devOpen){
-    h+='<div class="dpanel" role="dialog" aria-label="'+(AUTO?'Devices and browsers':'Browsers and widths')+'"><h4>'+(AUTO?'Devices and browsers':'Browsers and widths')+' · '+tabs.length+' '+(isNew?'captured':'with changes')+' of '+ENVS.length+'</h4>'
-      +'<input data-devq type="search" placeholder="'+(AUTO?'Search device, OS or browser':'Search browser or width')+'" aria-label="Search" value="'+esc(state.devQ)+'" autofocus><div class="dlist" role="listbox" aria-label="'+(AUTO?'Devices and browsers':'Browsers and widths')+'">'
-      +tabs.map(function(t,i){var ei=envInfo[t.environment], p=parts(t);return '<button class="drow" role="option" data-dev="'+i+'" aria-selected="'+(i===idx)+'">'+osBadge(ei)+'<b>'+esc(p.p)+'</b><span class="dsec">'+esc(p.s)+'</span><span class="t2 num" style="margin-left:auto">'+(t.newOnDevice||(s.status==='new')?'New':pct(t.diffRatio))+'</span>'+(t.changed&&!t.newOnDevice&&s.status!=='new'?'<span class="dot" title="Changed"></span>':'')+'</button>';}).join('')
-      +'<div class="dnone small" hidden style="margin:6px 8px">No devices match</div></div><div class="dfoot"><kbd>[</kbd> <kbd>]</kbd> switch '+(AUTO?'devices':'browsers')+'</div></div>';
+function verdictHtml(){
+  const c = counts(), pending = c.un + c.newUn;
+  const cta = BUILD_URL ? `<a class="cta" href="${esc(BUILD_URL)}" target="_blank" rel="noopener">Review in Percy</a>` : '';
+  if (B.state === 'failed') return `<section class="verdict v-crit"><div class="ic" aria-hidden="true">!</div><div><h1>Build failed</h1><p>${esc(B.failureReason || 'Percy reported that this build failed.')}</p></div>${cta}</section>`;
+  if (B.reviewState === 'rejected') return `<section class="verdict v-crit"><div class="ic" aria-hidden="true">!</div><div><h1>Build rejected</h1><p>This build was rejected in Percy. Not ready for sign-off.${CHANGED.length || NEW.length ? ` ${CHANGED.length} changed and ${NEW.length} new ${CHANGED.length + NEW.length === 1 ? 'snapshot' : 'snapshots'}.` : ' No snapshot differs from its baseline.'}</p></div>${cta}</section>`;
+  if (!CHANGED.length && !NEW.length) return `<section class="verdict v-ok"><div class="ic" aria-hidden="true">✓</div><div><h1>No visual changes</h1><p>Every snapshot matches its baseline.</p></div></section>`;
+  if (mode === 'fresh') return `<section class="verdict v-info"><div class="ic num" aria-hidden="true">${pending}</div><div><h1>${pending} visual ${pending === 1 ? 'change' : 'changes'} to review</h1><p>${CHANGED.length} changed and ${NEW.length} new snapshots. ${c.bugs} ${c.bugs === 1 ? 'is' : 'are'} flagged as potential bugs.</p></div>${cta}</section>`;
+  if (c.rj) return `<section class="verdict v-crit"><div class="ic" aria-hidden="true">!</div><div><h1>Rejected on ${c.rj} ${c.rj === 1 ? 'snapshot' : 'snapshots'}</h1><p>Not ready for sign-off.${c.cr ? ` Changes requested on ${c.cr} more.` : ''}${pending ? ` ${pending} not reviewed yet.` : ''}</p></div>${cta}</section>`;
+  if (c.cr) return `<section class="verdict v-crit"><div class="ic" aria-hidden="true">!</div><div><h1>Changes requested on ${c.cr} ${c.cr === 1 ? 'snapshot' : 'snapshots'}</h1><p>Not ready for sign-off.${pending ? ` ${pending} more ${pending===1?'snapshot is':'snapshots are'} not reviewed yet.` : ''}</p></div>${cta}</section>`;
+  if (pending) return `<section class="verdict v-warn"><div class="ic" aria-hidden="true">?</div><div><h1>${pending} ${pending === 1 ? 'snapshot' : 'snapshots'} not reviewed yet</h1><p>${c.ap} changes approved. Review the rest in Percy, then generate this report again for sign-off.</p></div>${cta}</section>`;
+  return `<section class="verdict v-ok"><div class="ic" aria-hidden="true">✓</div><div><h1>Approved${B.approvedBy ? ' by ' + esc(B.approvedBy) : ''}${B.approvedAt ? ' on ' + esc(utc(B.approvedAt)) : ''}</h1><p>All ${CHANGED.length + NEW.length} changed and new snapshots are approved. ${UNCHANGED.length} snapshots unchanged.</p></div></section>`;
+}
+/* ---------- coverage: screenshots per browser and width (web) or per device (Percy on Automate) ---------- */
+const covStat = c => ({miss:(MISSING[c.key] || []).length, changed:CHANGED.filter(s => s.cells.some(x => x.key === c.key)).length});
+const shortCells = () => CELLS.filter(c => covStat(c).miss);
+function coverageSub(screens){
+  /* Fixed length at any device count: never lists devices or OS names. */
+  const mob = CELLS.filter(c => c.mobile).length;
+  const mix = POA ? (APP ? `${mob} mobile` : [CELLS.length - mob ? `${CELLS.length - mob} desktop` : '', mob ? `${mob} mobile` : ''].filter(Boolean).join(', '))
+    : (CELLS.length === BROWSERS.length * WIDTHS.length ? `${BROWSERS.length} browsers × ${WIDTHS.length} widths` : `${CELLS.length} combinations`);
+  const n = shortCells().length;
+  return `${mix} · ${screens.toLocaleString()} screenshots${n ? ` · <span style="color:var(--warn)">${n} incomplete</span>` : ''}`;
+}
+let covQ = '', covInc = false;
+const COV_TOOLS_AT = 10; // search and "Only incomplete" appear above this many rows
+function covOk(c){
+  if (covInc && !covStat(c).miss) return false;
+  const q = covQ.trim().toLowerCase();
+  return !q || [c.dev, c.osl, c.b, c.bv, c.w + 'px'].filter(Boolean).join(' ').toLowerCase().includes(q);
+}
+function coverageTable(){
+  const rowsFor = list => list.filter(covOk);
+  const cnt = c => { const {miss} = covStat(c); return miss ? `<button class="linkbtn short num" data-cov="${esc(c.key)}" title="See what is missing">${TOTAL-miss} / ${TOTAL}</button>` : `${TOTAL} / ${TOTAL}`; };
+  if (POA) return `<thead><tr><th>Device</th><th>Browser</th><th>OS</th><th class="r">Width</th><th class="r">Screenshots</th><th class="r">Changed</th></tr></thead><tbody>` +
+    (OS_ORDER.filter(o => rowsFor(CELLS.filter(c => c.os === o)).length).map(o => { const all = CELLS.filter(c => c.os === o), shown = rowsFor(all);
+      return `<tr class="og"><td colspan="6">${esc(o)} · ${shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</td></tr>` + shown.map(c =>
+      `<tr><td>${esc(c.dev || 'Desktop')}</td><td>${c.noBrowser ? '—' : esc(c.b + (c.bv ? ' ' + c.bv : ''))}</td><td>${esc(osName(c))}</td><td class="r num">${c.w}px</td><td class="r num">${cnt(c)}</td><td class="r num">${covStat(c).changed}</td></tr>`).join(''); }).join('') || '<tr><td colspan="6" class="small">No devices match</td></tr>') + '</tbody>';
+  return `<thead><tr><th>Width</th><th class="r">Screenshots</th><th class="r">Changed</th></tr></thead><tbody>` +
+    (BROWSERS.filter(b => rowsFor(CELLS.filter(c => c.b === b)).length).map(b => `<tr class="og"><td colspan="3">${esc(b + (VER[b] ? ' ' + VER[b] : ''))}</td></tr>` + rowsFor(CELLS.filter(c => c.b === b)).map(c =>
+      `<tr><td class="num">${c.w}px</td><td class="r num">${cnt(c)}</td><td class="r num">${covStat(c).changed}</td></tr>`).join('')).join('') || '<tr><td colspan="3" class="small">No combinations match</td></tr>') + '</tbody>';
+}
+function renderOverview(){
+  const c = counts();
+  const none = !CHANGED.length && !NEW.length;
+  const reviewers = B.state === 'failed' ? 'Build failed' : B.reviewState === 'rejected' ? 'Rejected' : none ? 'Nothing to review' : mode === 'fresh' ? 'Not reviewed yet' : mode === 'ap' ? `Approved${B.approvedBy ? ' by ' + esc(B.approvedBy) : ''}` : 'In progress';
+  const changedSub = mode === 'fresh' ? `${c.bugs} potential ${c.bugs === 1 ? 'bug' : 'bugs'}` : [c.rj && `${c.rj} rejected`, c.cr && `${c.cr} ${c.cr === 1 ? 'change' : 'changes'} requested`, c.un && `${c.un} not reviewed`, c.ap && `${c.ap} approved`].filter(Boolean).join(' · ');
+  const tiles = [
+    {g:'changed', k:'Changed', v:CHANGED.length, s:changedSub},
+    {g:'new', k:'New', v:NEW.length, s:'No baseline yet'},
+    {g:'missing', k:'Missing', v:MISSING_COUNT, s:`${MISSING_IN_BROWSER} ${POA ? 'on some devices' : 'in some browsers'} · ${REMOVED_COUNT} since baseline`, warn:MISSING_COUNT > 0},
+    {g:'unchanged', k:'Unchanged', v:UNCHANGED.length, s:'Match the baseline'},
+    ...(FAILED.length ? [{g:'failed', k:'Failed', v:FAILED.length, s:'Percy could not render them'}] : []),
+    {g:'coverage', k:POA ? 'Devices and browsers' : 'Browsers and widths', v:CELLS.length, s:coverageSub(SCREENS)},
+  ];
+  const fact = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+  const buildLink = B.number != null ? (BUILD_URL ? `<a href="${esc(BUILD_URL)}" target="_blank" rel="noopener">#${esc(B.number)}</a>` : `#${esc(B.number)}`) : '';
+  const sha = B.commitSha ? `<span class="mono">${esc(String(B.commitSha).slice(0, 7))}</span>${B.commitMessage ? ' · ' + esc(String(B.commitMessage).split('\n')[0].slice(0, 120)) : ''}` : '';
+  const base = B.baseNumber != null ? `${BASE_URL ? `<a href="${esc(BASE_URL)}" target="_blank" rel="noopener">Build #${esc(B.baseNumber)}</a>` : `Build #${esc(B.baseNumber)}`}${B.baseBranch ? ` on <span class="mono">${esc(B.baseBranch)}</span>` : ''}` : '';
+  const span = utcSpan(B.startedAt || B.createdAt, B.finishedAt);
+  $('mw').innerHTML = `
+    ${verdictHtml()}
+    <section class="card sec" aria-labelledby="h-build">
+      <div class="sec-h"><h2 id="h-build">Build details</h2></div>
+      <dl class="facts">
+        ${fact('Project', esc(PROJECT))}${fact('Build', buildLink)}${fact('Branch', B.branch ? `<span class="mono">${esc(B.branch)}</span>` : '')}${fact('Commit', sha)}${fact('Compared with', base)}${span ? `<div><dt>Started · finished</dt><dd class="num">${esc(span)}</dd></div>` : ''}${B.type === 'automate' ? fact('Captured with', 'Percy on Automate') : ''}${fact('Review', reviewers)}${B.partial ? fact('Note', 'Partial build: snapshots removed since the baseline are not listed.') : ''}
+      </dl>
+    </section>
+    <section class="card sec" aria-labelledby="h-sum">
+      <div class="sec-h"><h2 id="h-sum">Summary</h2></div>
+      <div class="tiles">${tiles.map(t => `<button class="tile${t.warn?' warn':''}" data-jump="${t.g}"><span class="k">${t.k}<i aria-hidden="true">→</i></span><span class="v num">${t.v}</span><span class="s">${t.s}</span></button>`).join('')}</div>
+      <p class="hint" style="margin:0">Press <kbd>↓</kbd> or pick a snapshot on the left to start. Changed snapshots are listed with potential bugs first, then by size of change.</p>
+    </section>
+    <footer class="about">
+      <span>Data from Percy as of ${esc(utc(META.generatedAt))}. Reviews made after this time are not included; generate the report again to capture them.</span>
+      <span>${META.imagesBundled ? 'Screenshots are in the images folder next to this file. Keep the folder with the report.' : 'Screenshots load from Percy and need internet. For an offline copy, generate the report with <code>--self-contained</code> or <code>--zip</code>.'} Percy build report ${esc(META.version)}</span>
+    </footer>`;
+}
+function renderGroupView(g){
+  const link = (u, label) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${label}</a>` : '';
+  if (g === 'missing') {
+    const list = fBrowser ? MISSING_LIST.filter(r => r.kind !== 'removed' && cellOk(r.c)) : MISSING_LIST;
+    const fLabel = fBrowser ? (POA ? cellLabel(CELL_BY_KEY[fBrowser]) : fBrowser) : '';
+    const rows = list.map(r => r.kind === 'browser'
+      ? `<div class="row"><div><div class="nm">${esc(r.name)}</div><div class="sub"><span class="pill p-un">${esc(missPill(r.c))}</span><span>Captured ${POA ? 'on' : 'in'} ${AX.other(CELLS.length - r.others)}</span></div></div>${link(missLink(r), 'View in Percy')}</div>`
+      : `<div class="row"><div><div class="nm">${esc(r.name)}</div><div class="sub"><span class="pill p-un">Not in this build</span>${B.baseNumber != null ? `<span>It was in the baseline build #${esc(B.baseNumber)}</span>` : ''}</div></div>${link(missLink(r), 'View in Percy')}</div>`).join('');
+    $('mw').innerHTML = `<section class="card sec" aria-labelledby="h-miss">
+      <div class="sec-h"><h2 id="h-miss">Missing screenshots</h2><p>${fBrowser ? `${list.length} missing ${POA ? 'on' : 'in'} ${esc(fLabel)} · <button class="linkbtn" data-clearf>Show all ${MISSING_COUNT}</button>` : `${MISSING_COUNT} snapshots have no screenshot ${POA ? 'on at least one device' : 'in at least one browser or width'}`}</p></div>
+      ${MISSING_COUNT ? `<div class="rows">${rows}</div>` : `<p class="hint">Every snapshot has a screenshot ${POA ? 'on' : 'in'} ${AX.all}.</p>`}
+      <p class="hint" style="margin:0">Screenshot counts for each ${POA ? 'device' : 'browser and width'} are in <button class="linkbtn" data-jump="coverage">${POA ? 'Devices and browsers' : 'Browsers and widths'}</button>.</p>
+    </section>`;
+  } else if (g === 'coverage') {
+    const n = shortCells().length;
+    $('mw').innerHTML = `<section class="card sec" aria-labelledby="h-cov">
+      <div class="sec-h"><h2 id="h-cov">${POA ? 'Devices and browsers' : 'Browsers and widths'}</h2><p class="num">${TOTAL} snapshots · ${SCREENS.toLocaleString()} screenshots across ${POA ? `${CELLS.length} devices and browsers` : (CELLS.length === BROWSERS.length * WIDTHS.length ? `${BROWSERS.length} browsers and ${WIDTHS.length} widths` : `${CELLS.length} browser and width combinations`)}</p></div>
+      <p style="margin:0">${n ? `<span class="short">${n} ${POA ? (n === 1 ? 'device is' : 'devices are') : (n === 1 ? 'combination is' : 'combinations are')} missing screenshots.</span> Select a count to see which snapshots.` : `Every snapshot has a screenshot ${POA ? 'on' : 'in'} ${AX.all}.`}</p>
+      ${CELLS.length > COV_TOOLS_AT ? `<div class="fl"><input type="search" id="covQ" placeholder="Search ${POA ? 'device, OS or browser' : 'browser or width'}" aria-label="Search coverage" value="${esc(covQ)}">${n ? `<button class="chip" id="covInc" aria-pressed="${covInc}">Only incomplete (${n})</button>` : ''}</div>` : ''}
+      <div class="tablewrap"><table id="covTable">${coverageTable()}</table></div>
+    </section>`;
+  } else if (g === 'failed') {
+    $('mw').innerHTML = `<section class="card sec" aria-labelledby="h-fail">
+      <div class="sec-h"><h2 id="h-fail">Failed snapshots</h2><p class="num">${FAILED.length} could not be rendered by Percy</p></div>
+      <ul class="cols">${FAILED.map(f => `<li>${esc(f.name)}</li>`).join('')}</ul>
+      <p class="hint" style="margin:0">${link(BUILD_URL, 'Open the build in Percy')} to see why.</p>
+    </section>`;
+  } else if (g === 'new' || g === 'changed') {
+    /* Reached only when the group is empty (a card with 0 was clicked); a group with snapshots opens its first snapshot. */
+    const isNew = g === 'new';
+    $('mw').innerHTML = `<section class="card sec" aria-labelledby="h-empty">
+      <div class="sec-h"><h2 id="h-empty">${isNew ? 'New snapshots' : 'Changed snapshots'}</h2><p class="num">0 ${isNew ? 'new snapshots' : 'changed snapshots'}</p></div>
+      <p class="hint" style="margin:0">${isNew ? 'Every snapshot in this build already has a baseline, so none are new.' : 'No snapshot in this build differs from its baseline.'}</p>
+    </section>`;
+  } else {
+    $('mw').innerHTML = `<section class="card sec" aria-labelledby="h-unch">
+      <div class="sec-h"><h2 id="h-unch">Unchanged snapshots</h2><p class="num">${UNCHANGED.length} ${UNCHANGED.length === 1 ? 'snapshot matches' : 'snapshots match'} the baseline ${POA ? 'on' : 'in'} ${AX.all}</p></div>
+      <ul class="cols">${UNCHANGED.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    </section>`;
   }
-  return h+'</div>';
 }
-function filterDevRows(q){
-  q=q.toLowerCase(); var any=false;
-  document.querySelectorAll('.drow').forEach(function(r){var m=r.textContent.toLowerCase().indexOf(q)>=0; r.hidden=!m; if(m) any=true;});
-  var n=document.querySelector('.dnone'); if(n) n.hidden=any;
+function navInfo(){
+  const G = groups(), list = G[sel.g] || [], i = list.findIndex(x => x.key === sel.key), all = flat(G), fi = all.findIndex(x => x.key === sel.key);
+  return {pos: i + 1, of: list.length, prev: fi > 0, next: fi > -1 && fi < all.length - 1};
 }
-function pane(label,img,overlay,ovOn){
-  var u=img?safeUrl(img.url):''; var o=overlay?safeUrl(overlay.url):'';
-  var cap='<figcaption>'+esc(label)+(ovOn?' <span style="color:var(--crit);float:right">Diff overlay on</span>':'')+'</figcaption>';
-  if(!u) return '<figure class="pane">'+cap+'<div class="imgwrap"><div class="noimg">No image</div></div></figure>';
-  var dim=img.width&&img.height?' width="'+img.width+'" height="'+img.height+'"':'';
-  return '<figure class="pane">'+cap+'<div class="imgwrap"><img alt="'+esc(label)+' screenshot"'+dim+' src="'+esc(u)+'">'+(o?'<img class="ov" alt="" src="'+esc(o)+'">':'')+'</div></figure>';
+const navBtns = n => `<button class="btn" data-nav="-1" ${n.prev?'':'disabled'} aria-label="Previous snapshot">↑ Prev</button><button class="btn" data-nav="1" ${n.next?'':'disabled'} aria-label="Next snapshot">↓ Next</button>`;
+let devOpen = false, devQ = '';
+function devRows(s, cell){
+  const q = devQ.trim().toLowerCase();
+  const rows = s.cells.map((c, i) => ({c, i})).filter(({c}) => !q || [c.dev, c.osl, c.b, c.bv].filter(Boolean).join(' ').toLowerCase().includes(q));
+  if (!rows.length) return '<p class="small" style="margin:6px 8px">No devices match</p>';
+  return rows.map(({c, i}) => { const r = rowParts(c);
+    return `<button class="drow" role="option" aria-selected="${c === cell}" data-c="${i}" title="${esc(r.p + ' ' + r.s)}">${osBadge(c)}<b>${esc(r.p)}</b><span class="dsec">${esc(r.s)}</span><span class="num">${c.diff != null ? c.diff.toFixed(2) + '%' : 'New'}</span>${c.diff != null ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>`; }).join('');
 }
-function changesHtml(c,isNew){
-  var ch=c.changes||[];
-  if(!ch.length) return isNew?'':'<p class="small">Small rendering difference. No content change described.</p>';
-  var shown=state.showAll?ch:ch.slice(0,3);
-  var h='<div class="notes"><h3>What changed · '+ch.length+'</h3><ol class="changes'+(state.showAll?' all scroll':'')+'">'+shown.map(function(x,i){
-    return '<li><span class="n">'+(i+1)+'</span><div>'+(x.potentialBug?'<span class="flag bug" style="margin-right:6px">Potential bug</span>':'')+(x.type?'<span class="tag">'+esc(x.type)+'</span>':'')+'<b>'+esc(x.title||'')+'</b><p class="desc">'+esc(x.description||x.reason||'')+'</p></div></li>';}).join('')+'</ol>';
-  if(ch.length>3) h+='<button class="btn" data-showall style="margin-top:8px">'+(state.showAll?'Show fewer':'Show all '+ch.length+' changes')+'</button>';
-  return h+'</div>';
+function devSwitcher(s, cell){
+  const r = rowParts(cell);
+  const panel = devOpen ? `<div class="dpanel" role="dialog" aria-label="Devices and browsers">
+      <h4>Devices and browsers · ${s.cells.length} ${s.isNew ? 'captured' : 'with changes'} of ${CELLS.length}</h4>
+      <input type="search" id="devQ" placeholder="Search device, OS or browser" aria-label="Search devices" value="${esc(devQ)}">
+      <div class="dlist" id="devList" role="listbox">${devRows(s, cell)}</div>
+      <div class="dfoot"><kbd>[</kbd> <kbd>]</kbd> switch devices</div></div>` : '';
+  return `<div class="dsw"><button class="dsw-t" id="devBtn" aria-haspopup="dialog" aria-expanded="${devOpen}">${osBadge(cell)}<span><b>${esc(r.p)}</b> <span class="muted">${esc(r.s.replace(/^· /,''))} · ${cell.w}px</span></span>${cell.diff != null ? `<span class="num">${cell.diff.toFixed(2)}%</span>` : ''}<span class="muted num">${s.cells.indexOf(cell) + 1} of ${s.cells.length}</span><span aria-hidden="true">▾</span></button>${panel}</div>`;
+}
+function stepCell(d){
+  const it = sel.kind === 'item' ? findItem(sel.key) : null;
+  if (!it || it.kind !== 'snap') return;
+  const n = it.s.cells.length; cellIdx = ((Math.min(cellIdx, n-1) + d) % n + n) % n; renderMain();
+}
+function renderSnap(s){
+  const st = statusOf(s), n = navInfo(), label = s.isNew ? 'New' : 'Changed';
+  const cell = s.cells[Math.min(cellIdx, s.cells.length - 1)];
+  const head = `<div class="sv-h">
+      <div class="ttl">
+        <span class="crumb">${label} · ${n.pos ? `${n.pos} of ${n.of}` : ''}</span>
+        <h1>${esc(s.name)} ${s.isNew ? '<span class="pill p-new">New</span>' : ''}${isBug(s) ? '<span class="pill bug">Potential bug</span>' : ''}${mixed() ? pill(st) : ''}</h1>
+        ${s.path ? `<span class="url">${esc(s.path)}</span>` : ''}
+      </div>
+      <div class="acts">${snapUrl(s.id, cell) ? `<a class="btn primary" href="${esc(snapUrl(s.id, cell))}" target="_blank" rel="noopener">View in Percy</a>` : ''}${navBtns(n)}</div>
+    </div>`;
+  if (!cell) { $('mw').innerHTML = head + '<section class="card sec"><p style="margin:0">Percy lists this snapshot as changed, but none of its screenshots differ from the baseline. There are no images to show.</p></section>'; return; }
+  const im = images(s, cell), nw = s.isNew || cell.nd, m = cell.w < 600;
+  const bn = B.baseNumber != null ? ` · build #${esc(B.baseNumber)}` : '', hn = B.number != null ? ` · #${esc(B.number)}` : '';
+  const v = nw ? 'head' : view;
+  const shot = (html, ov) => `<div class="shot${m?' m':''}">${html}${ov && diffOn ? ov : ''}</div>`;
+  let stage;
+  if (nw) stage = `<div class="stage one"><div class="pane"><span class="lbl"><span>This build${hn}</span></span>${shot(im.head)}</div></div>`;
+  else if (v === 'sbs') stage = `<div class="stage two"><div class="pane"><span class="lbl"><span>Baseline${bn}</span></span>${shot(im.base)}</div><div class="pane"><span class="lbl"><span>This build${hn}</span>${diffOn && im.overlay ? '<span style="color:var(--diff)">Diff overlay on</span>' : ''}</span>${shot(im.head, im.overlay)}</div></div>`;
+  else stage = `<div class="stage one"><div class="pane"><span class="lbl"><span>${v === 'base' ? 'Baseline' + bn : 'This build' + hn}</span>${diffOn && im.overlay ? '<span style="color:var(--diff)">Diff overlay on</span>' : ''}</span>${shot(v === 'base' ? im.base : im.head, im.overlay)}</div></div>`;
+  const rest = CELLS.length - s.cells.length, ai = cell.ai;
+  const diffAvail = !nw && !!im.overlay;
+  $('mw').innerHTML = `
+    ${head}
+    ${POA ? devSwitcher(s, cell) : `<div class="tabs" role="tablist" aria-label="Browser and width">${s.cells.map((c,i) => `<button class="chip" role="tab" aria-selected="${c===cell}" aria-pressed="${c===cell}" data-c="${i}">${esc(cellLabel(c))}${c.diff!=null?` · <span class="num">${c.diff.toFixed(2)}%</span>`:c.nd?' · new':''}</button>`).join('')}</div>`}
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="View">${[['sbs','Side by side'],['base','Baseline'],['head','Current']].map(([k,l]) => `<button data-view="${k}" aria-pressed="${v===k}" ${nw?'disabled':''}>${l}</button>`).join('')}</div>
+      <button class="sw" id="diffSw" role="switch" aria-checked="${diffOn && diffAvail}" ${diffAvail?'':'disabled'}><span class="trk" aria-hidden="true"></span>Diff overlay <kbd>d</kbd></button>
+      <span class="hint">${nw ? (s.isNew ? 'New snapshot. There is no baseline to compare with.' : `New ${POA ? 'on this device' : 'in this browser or width'}. There is no baseline to compare with.`) : v === 'sbs' ? 'Largest diff ' + s.max.toFixed(2) + '%' : 'Flip baseline and current with <kbd>←</kbd> <kbd>→</kbd>'}</span>
+    </div>
+    ${ai ? (() => {
+      const many = ai.length > NOTES_SHOWN, shown = (notesOpen || !many) ? ai : ai.slice(0, NOTES_SHOWN);
+      return `<div class="notes${notesOpen ? ' open' : ''}"><h3>What changed · ${ai.length}</h3><div class="notes-list${notesOpen && ai.length > 6 ? ' scroll' : ''}">${shown.map((a,i) => `<div class="note"><span class="n">${i+1}</span><div class="tx">${a.bug?'<span class="pill bug">Potential bug</span> ':''}${SHOW_TYPES && a.type ?`<span class="tag">${esc(a.type)}</span> `:''}${esc(a.t)}</div></div>`).join('')}</div>${many ? `<button class="more" data-notes>${notesOpen ? 'Show fewer' : `Show all ${ai.length} changes`}</button>` : ''}</div>`;
+    })()
+      : nw ? '' : '<p class="small">Small rendering difference. No content change described.</p>'}
+    ${stage}
+    ${(!s.isNew && rest > 0) ? `<p class="small">Unchanged ${POA ? 'on' : 'in'} the other ${rest} ${POA ? 'devices' : 'screenshots'} of this snapshot.</p>` : ''}`;
+}
+function renderMissItem(r){
+  const n = navInfo(), isB = r.kind === 'browser';
+  const url = missLink(r);
+  $('mw').innerHTML = `
+    <div class="sv-h">
+      <div class="ttl"><span class="crumb">Missing · ${n.pos} of ${n.of}</span><h1>${esc(r.name)} <span class="pill p-un">${isB ? esc(missPill(r.c)) : 'Not in this build'}</span></h1></div>
+      <div class="acts">${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">View in Percy</a>` : ''}${navBtns(n)}</div>
+    </div>
+    <section class="card sec"><p style="margin:0">${isB
+      ? `This snapshot has no screenshot ${cellWhere(r.c)}. It was captured ${POA ? 'on' : 'in'} ${AX.other(CELLS.length - r.others)}.`
+      : `This snapshot was in the baseline build${B.baseNumber != null ? ' #' + esc(B.baseNumber) : ''} but is not in this build. Check whether the test was removed on purpose.`}</p></section>`;
+}
+function renderUnchItem(name){
+  const n = navInfo(), url = snapUrl(unchangedId[name]), s = SNAP_BY_ID[unchangedId[name]];
+  $('mw').innerHTML = `
+    <div class="sv-h">
+      <div class="ttl"><span class="crumb">Unchanged · ${n.pos} of ${n.of}</span><h1>${esc(name)} <span class="pill p-neu">Unchanged</span></h1>${s && s.sourceUrl ? `<span class="url">${esc(s.sourceUrl)}</span>` : ''}</div>
+      <div class="acts">${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">View in Percy</a>` : ''}${navBtns(n)}</div>
+    </div>
+    <section class="card sec"><p style="margin:0">Matches the baseline in all ${s ? s.comparisons.length : CELLS.length} screenshots. The report doesn't include images for unchanged snapshots.</p></section>`;
+}
+function renderFailItem(f){
+  const n = navInfo();
+  $('mw').innerHTML = `
+    <div class="sv-h">
+      <div class="ttl"><span class="crumb">Failed · ${n.pos} of ${n.of}</span><h1>${esc(f.name)} <span class="pill p-cr">Failed</span></h1></div>
+      <div class="acts">${BUILD_URL ? `<a class="btn primary" href="${esc(BUILD_URL)}" target="_blank" rel="noopener">Open build in Percy</a>` : ''}${navBtns(n)}</div>
+    </div>
+    <section class="card sec"><p style="margin:0">Percy could not render this snapshot, so there is nothing to compare. Open the build in Percy to see why.</p></section>`;
+}
+function renderMain(){
+  if (sel.kind === 'overview') renderOverview();
+  else if (sel.kind === 'group') renderGroupView(sel.g);
+  else {
+    const it = findItem(sel.key);
+    if (!it) { sel = {kind:'overview'}; return renderMain(); }
+    if (it.kind === 'snap') renderSnap(it.s); else if (it.kind === 'miss') renderMissItem(it.r); else if (it.kind === 'fail') renderFailItem(it.f); else renderUnchItem(it.name);
+  }
+}
+function findItem(key){
+  if (key[0] === 's') { const s = ITEMS().find(x => 's'+x.id === key); return s && {kind:'snap', s}; }
+  if (key[0] === 'm') { const r = MISSING_LIST[+key.slice(1)]; return r && {kind:'miss', r}; }
+  if (key[0] === 'f') { const f = FAILED.find(x => 'f'+x.id === key); return f && {kind:'fail', f}; }
+  const name = UNCHANGED.find(n => 'u'+unchangedId[n] === key); return name && {kind:'unch', name};
 }
 
-// ---- actions
-function select(key){
-  show(key);
-  var i=-1; for(var k=0;k<rows.length;k++){if(rows[k].t==='it'&&rows[k].it.key===key){i=k;break;}}
-  if(i>=0){var list=$('list'), top=offs[i], h=rowH(rows[i]); if(top<list.scrollTop) list.scrollTop=top; else if(top+h>list.scrollTop+list.clientHeight) list.scrollTop=top+h-list.clientHeight;}
+/* ---------- actions ---------- */
+function renderAll(){ $('stateChip').innerHTML = stateChip(); renderSidebar(); renderMain(); }
+function select(it){
+  if (collapsed[it.g]) collapsed[it.g] = false;
+  sel = {kind:'item', key:it.key, g:it.g}; cellIdx = 0; notesOpen = false; devOpen = false; devQ = '';
+  renderSidebar(); renderMain();
+  $('main').scrollTop = 0;
+  document.querySelector(`.it[data-key="${it.key}"]`)?.scrollIntoView({block:'nearest'});
+}
+function jump(g){
+  collapsed[g] = false;
+  const G = groups();
+  if ((g === 'changed' || g === 'new') && G[g].length) return select(G[g][0]);
+  sel = {kind:'group', g}; renderSidebar(); renderMain(); $('main').scrollTop = 0;
+  $('g-' + g)?.scrollIntoView({block:'start'});
 }
 function step(d){
-  if(!navKeys.length) return;
-  var i=navKeys.indexOf(state.view); var n=i<0?(d>0?0:navKeys.length-1):Math.max(0,Math.min(navKeys.length-1,i+d));
-  select(navKeys[n]);
+  const all = flat(groups());
+  if (!all.length) return;
+  if (sel.kind !== 'item') return select(d > 0 ? all[0] : all[all.length-1]);
+  const i = all.findIndex(x => x.key === sel.key);
+  const next = all[Math.max(0, Math.min(all.length-1, (i < 0 ? 0 : i + d)))];
+  if (next) select(next);
 }
-/** A jump button or summary card opens its group: the first snapshot in the middle view, and the list scrolls to it. */
-function jump(g){
-  if(g==='coverage'){show('coverage');return;}
-  if(g==='missing'){state.collapsed.missing=false;state.missEnv='';layout();show('missing');}
-  else {state.collapsed[g]=false;layout();}
-  if(g!=='missing'){
-    var first=null;
-    groupItems().forEach(function(x){if(x[0]===g&&x[2].length&&!first) first=x[2][0];});
-    if(first){select(first.key);return;}
-  }
-  for(var k=0;k<rows.length;k++){if(rows[k].t==='gh'&&rows[k].g===g){$('list').scrollTop=offs[k];break;}}
-  render();
-}
-function rerender(){ if(byKey[state.view]||state.view==='coverage'||state.view==='missing') show(state.view,true); }
-function setTab(i){var s=byKey[state.view]; if(!s||!state.curTabs||!state.curTabs[i]) return; state.env=state.curTabs[i].environment; show(state.view,true);}
 
-document.addEventListener('click',function(e){
-  var t=e.target.closest('[data-devtoggle],[data-dev],[data-key],[data-g],[data-jump],[data-tab],[data-mode],[data-nav],[data-open],[data-showall],[data-bugs],[data-status],[data-covmiss],[data-clearmiss],#covInc,#diffSw,#ovBtn');
-  if(!t){ if(state.devOpen && !e.target.closest('.dsw')){state.devOpen=false;rerender();} return; }
-  if(t.hasAttribute('data-devtoggle')){state.devOpen=!state.devOpen;state.devQ='';rerender();var qi=document.querySelector('[data-devq]');if(qi)qi.focus();}
-  else if(t.dataset.dev!==undefined){state.devOpen=false;setTab(+t.dataset.dev);}
-  else if(t.dataset.key){state.devOpen=false;select(t.dataset.key);}
-  else if(t.dataset.g){state.collapsed[t.dataset.g]=!state.collapsed[t.dataset.g];layout();}
-  else if(t.dataset.jump){e.preventDefault();jump(t.dataset.jump);}
-  else if(t.dataset.tab!==undefined){setTab(+t.dataset.tab);}
-  else if(t.dataset.mode){state.mode=t.dataset.mode;rerender();}
-  else if(t.dataset.nav){step(+t.dataset.nav);}
-  else if(t.dataset.open){e.preventDefault();select(t.dataset.open);}
-  else if(t.hasAttribute('data-showall')){state.showAll=!state.showAll;show(state.view,true);}
-  else if(t.hasAttribute('data-bugs')){state.bugs=!state.bugs;t.setAttribute('aria-pressed',String(state.bugs));layout();}
-  else if(t.dataset.status){state.status=state.status===t.dataset.status?'':t.dataset.status;document.querySelectorAll('[data-status]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.status===state.status));});layout();}
-  else if(t.dataset.covmiss){state.missEnv=t.dataset.covmiss;show('missing');}
-  else if(t.hasAttribute('data-clearmiss')){state.missEnv='';show('missing');}
-  else if(t.id==='covInc'){state.covInc=!state.covInc;show('coverage',true);}
-  else if(t.id==='diffSw'){state.overlay=!state.overlay;rerender();}
-  else if(t.id==='ovBtn'){show('summary');}
+if (BUILD_URL) $('topLink').href = BUILD_URL; else $('topLink').hidden = true;
+$('gen').textContent = 'Generated ' + utc(META.generatedAt);
+$('brandSub').textContent = `· ${PROJECT}${B.number != null ? ' #' + B.number : ''}`;
+document.title = 'Percy build report' + (B.number != null ? ' - build ' + B.number : '');
+if (POA) {
+  $('fl').classList.add('wrap'); $('fBrowser').setAttribute('aria-label', 'Device');
+  $('fBrowser').innerHTML = `<option value="">All devices and browsers (${CELLS.length})</option>` + OS_ORDER.filter(o => CELLS.some(c => c.os === o)).map(o => `<optgroup label="${o}">${CELLS.filter(c => c.os === o).map(c => { const r = rowParts(c); return `<option value="${esc(c.key)}">${esc(r.p + ' ' + r.s)}</option>`; }).join('')}</optgroup>`).join('');
+  $('kCell').textContent = 'Previous / next device';
+} else $('fBrowser').innerHTML = `<option value="">All browsers</option>` + BROWSERS.map(b => `<option>${b}</option>`).join('');
+$('ovBtn').addEventListener('click', () => { sel = {kind:'overview'}; renderSidebar(); renderMain(); $('main').scrollTop = 0; });
+$('jump').addEventListener('click', e => { const b = e.target.closest('[data-jump]'); if (b) jump(b.dataset.jump); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-chip]'); if (!b) return; const f = b.dataset.chip;
+  if (f === 'bugs') bugsOnly = !bugsOnly; else fStatus = fStatus === f ? '' : f; renderSidebar(); });
+$('fSearch').addEventListener('input', e => { fSearch = e.target.value.trim().toLowerCase(); renderSidebar(); });
+$('fBrowser').addEventListener('change', e => { fBrowser = e.target.value; renderSidebar(); if (sel.kind === 'group' && sel.g === 'missing') renderMain(); });
+$('sbList').addEventListener('click', e => {
+  const t = e.target.closest('[data-g]'); if (t) { collapsed[t.dataset.g] = !collapsed[t.dataset.g]; renderSidebar(); return; }
+  const r = e.target.closest('[data-key]'); if (!r) return;
+  const it = flat(groups()).find(x => x.key === r.dataset.key); if (it) select(it);
 });
-document.addEventListener('change',function(e){
-  if(e.target.id==='browser'){state.browser=e.target.value;layout();}
+$('mw').addEventListener('input', e => {
+  if (e.target.id === 'covQ') { covQ = e.target.value; $('covTable').innerHTML = coverageTable(); return; }
+  if (e.target.id !== 'devQ') return; devQ = e.target.value;
+  const it = findItem(sel.key); if (it && it.kind === 'snap') $('devList').innerHTML = devRows(it.s, it.s.cells[Math.min(cellIdx, it.s.cells.length-1)]);
 });
-$('devq').addEventListener('input',function(e){fillDevices(e.target.value);});
-document.addEventListener('input',function(e){
-  if(!e.target.hasAttribute) return;
-  if(e.target.hasAttribute('data-devq')){state.devQ=e.target.value;filterDevRows(e.target.value);}
-  else if(e.target.id==='covQ'){state.covQ=e.target.value;$('covTable').innerHTML=coverageTable();}
+document.addEventListener('click', e => { if (devOpen && !e.target.closest('.dsw')) { devOpen = false; renderMain(); } });
+$('mw').addEventListener('click', e => {
+  if (e.target.closest('#covInc')) { covInc = !covInc; return renderMain(); }
+  if (e.target.closest('[data-clearf]')) { fBrowser = ''; $('fBrowser').value = ''; renderSidebar(); return renderMain(); }
+  const cv = e.target.closest('[data-cov]'); if (cv) { const c = CELLS.find(x => x.key === cv.dataset.cov); fBrowser = POA ? c.key : c.b; $('fBrowser').value = fBrowser; return jump('missing'); }
+  const j = e.target.closest('[data-jump]'); if (j) return jump(j.dataset.jump);
+  if (e.target.closest('#devBtn')) { e.preventDefault(); devOpen = !devOpen; renderMain(); if (devOpen) $('devQ')?.focus(); return; }
+  const c = e.target.closest('[data-c]'); if (c) { cellIdx = +c.dataset.c; devOpen = false; devQ = ''; return renderMain(); }
+  const v = e.target.closest('[data-view]'); if (v) { view = v.dataset.view; return renderMain(); }
+  if (e.target.closest('#diffSw')) { diffOn = !diffOn; return renderMain(); }
+  if (e.target.closest('[data-notes]')) { notesOpen = !notesOpen; return renderMain(); }
+  const nb = e.target.closest('[data-nav]'); if (nb) step(+nb.dataset.nav);
 });
-$('q').addEventListener('input',function(e){state.q=e.target.value;layout();});
-/** A screenshot that cannot be loaded (Percy no longer has it, or the images folder was moved) says so instead of showing a broken picture. */
-document.addEventListener('error',function(e){
-  var img=e.target; if(!img||img.tagName!=='IMG'||!img.closest('#mw')) return;
-  img.style.display='none';
-  if(img.classList.contains('ov')) return;
-  var m=document.createElement('div'); m.className='noimg';
-  m.textContent=R.meta.imagesBundled?'This screenshot file is missing. Keep the images folder next to this report.'
-    :'This screenshot isn\'t available from Percy any more. Reports kept as evidence should be generated with --self-contained.';
+const toggleSidebar = () => { const c = $('shell').classList.toggle('collapsed'); $('sbToggle').setAttribute('aria-expanded', !c); };
+$('sbToggle').addEventListener('click', toggleSidebar);
+$('keysBtn').addEventListener('click', () => $('keys').showModal());
+document.addEventListener('keydown', e => {
+  if ($('keys').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if (typing) { if (e.key === 'Escape') { if (devOpen) { devOpen = false; renderMain(); } else e.target.blur(); } return; }
+  if (e.key === 'Escape' && devOpen) { devOpen = false; return renderMain(); }
+  const it = sel.kind === 'item' ? findItem(sel.key) : null, snap = it && it.kind === 'snap' && !it.s.isNew;
+  if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); step(-1); }
+  else if (e.key === 'Home') { e.preventDefault(); const a = flat(groups()); if (a.length) select(a[0]); }
+  else if (e.key === 'End') { e.preventDefault(); const a = flat(groups()); if (a.length) select(a[a.length-1]); }
+  else if (e.key === 'd' && snap) { diffOn = !diffOn; renderMain(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && snap) { e.preventDefault(); view = view === 'base' ? 'head' : 'base'; renderMain(); }
+  else if (e.key === '/') { e.preventDefault(); $('fSearch').focus(); }
+  else if (e.key === '[' && it && it.kind === 'snap') stepCell(-1);
+  else if (e.key === ']' && it && it.kind === 'snap') stepCell(1);
+  else if (e.key === 'f') toggleSidebar();
+  else if (e.key === '?') $('keys').showModal();
+});
+document.addEventListener('error', e => {
+  const img = e.target; if (!img || img.tagName !== 'IMG') return;
+  if (img.closest('.th')) { img.style.display = 'none'; return; }
+  if (!img.closest('#mw')) return;
+  img.style.display = 'none';
+  if (img.classList.contains('ov')) return;
+  const m = document.createElement('div'); m.className = 'noimg';
+  m.textContent = META.imagesBundled ? 'This screenshot file is missing. Keep the images folder next to this report.'
+    : "This screenshot isn't available from Percy any more. Reports kept as evidence should be generated with --self-contained.";
   img.parentNode.appendChild(m);
-},true);
-$('list').addEventListener('scroll',function(){window.requestAnimationFrame(render);});
-window.addEventListener('resize',render);
-$('sbToggle').addEventListener('click',toggleSb);
-$('keysBtn').addEventListener('click',function(){var d=$('keys');if(d.showModal)d.showModal();});
-function toggleSb(){var sb=$('sb');var hid=sb.classList.toggle('hidden');$('sbToggle').setAttribute('aria-expanded',String(!hid));render();}
-document.addEventListener('keydown',function(e){
-  if(e.metaKey||e.ctrlKey||e.altKey) return;
-  var tag=(e.target.tagName||'').toLowerCase();
-  if(tag==='input'||tag==='select'||tag==='textarea'){ if(e.key==='Escape'){e.target.blur(); if(state.devOpen){state.devOpen=false;rerender();}} return; }
-  var s=byKey[state.view], isSnap=s&&s.comparisons&&s.status!=='unchanged';
-  switch(e.key){
-    case 'ArrowDown': e.preventDefault(); step(1); break;
-    case 'ArrowUp': e.preventDefault(); step(-1); break;
-    case 'Home': if(navKeys.length){e.preventDefault();select(navKeys[0]);} break;
-    case 'End': if(navKeys.length){e.preventDefault();select(navKeys[navKeys.length-1]);} break;
-    case 'd': if(isSnap&&s.status!=='new'){state.overlay=!state.overlay;rerender();} break;
-    case 'ArrowLeft': if(isSnap&&s.status!=='new'&&state.mode!=='side'){e.preventDefault();state.mode='base';rerender();} break;
-    case 'ArrowRight': if(isSnap&&s.status!=='new'&&state.mode!=='side'){e.preventDefault();state.mode='head';rerender();} break;
-    case '[': if(isSnap&&state.curTabs){setTab(Math.max(0,state.tabIdx-1));} break;
-    case ']': if(isSnap&&state.curTabs){setTab(Math.min(state.curTabs.length-1,state.tabIdx+1));} break;
-    case '/': e.preventDefault(); $('q').focus(); break;
-    case 'f': toggleSb(); break;
-    case '?': var d=$('keys'); if(d.showModal) d.showModal(); break;
-  }
-});
-
-layout();
-show('summary');
+}, true);
+renderAll();
 })();
 </script>
 </body>

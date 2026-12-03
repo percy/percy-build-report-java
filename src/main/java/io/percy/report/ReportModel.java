@@ -21,6 +21,8 @@ final class ReportModel {
   static final String REVIEW_APPROVED = "approved";
   static final String REVIEW_AUTO_APPROVED = "auto_approved";
   static final String REVIEW_CHANGES_REQUESTED = "changes_requested";
+  /** Percy's "Rejected": the snapshot, or the whole build, was rejected rather than sent back for changes. */
+  static final String REVIEW_REJECTED = "rejected";
   static final String REVIEW_NONE = "none";
 
   record Image(String url, Long width, Long height) {
@@ -187,7 +189,7 @@ final class ReportModel {
    * "Changed" includes changes that were approved, as in the dashboard.
    */
   record Summary(long total, long changed, long unchanged, long newCount, long missing, long failed,
-      long unreviewed, long approved, long changesRequested, long aiChanges, long potentialBugs) {
+      long unreviewed, long approved, long changesRequested, long rejected, long aiChanges, long potentialBugs) {
     Map<String, Object> toMap() {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("total", total);
@@ -199,6 +201,7 @@ final class ReportModel {
       m.put("unreviewed", unreviewed);
       m.put("approved", approved);
       m.put("changesRequested", changesRequested);
+      m.put("rejected", rejected);
       m.put("aiChanges", aiChanges);
       m.put("potentialBugs", potentialBugs);
       return m;

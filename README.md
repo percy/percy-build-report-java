@@ -92,14 +92,15 @@ GitHub Actions:
 The layout follows the new Percy dashboard's build page: a snapshot list on the left and the selected snapshot or the
 build summary on the right.
 
-- **Summary:** a banner from Percy's review state (to review, partly reviewed, changes requested, approved), build
+- **Summary:** a banner from Percy's review state (to review, partly reviewed, changes requested, rejected, approved), build
   details, and cards for Changed, New, Missing and Unchanged that open their group.
 - **Snapshot list:** search, a browser filter, a "Potential bugs" filter, and review filters once part of the build is
   reviewed. It only draws the rows on screen, so thousands of snapshots stay fast.
 - **Snapshot view:** a tab per browser and width, baseline and current side by side (or one at a time), a diff overlay,
   and Percy's Visual Review Agent descriptions of each change.
 - **Missing:** snapshots that were in the baseline but not in this build, and snapshots captured in some browsers or
-  widths but not others.
+  widths but not others. "View in Percy" on a snapshot missing from the build opens the dashboard's
+  Missing view of this build; a screenshot missing on one device of a Percy on Automate build has no link.
 - **Links** go to the new Percy dashboard. Counts for changed, unchanged, approved and unreviewed come from Percy, so
   they match the dashboard. Note: Percy's "changed" includes new snapshots; the report lists New separately so its
   cards add up to the total.
