@@ -10,6 +10,16 @@ Percy CLI, no other downloads.
 
 ## Quick start
 
+Download the JAR once. It is published on Maven Central (replace `0.1.0` with the version you want):
+
+```sh
+curl -fL -o percy-build-report-java.jar \
+  https://repo1.maven.org/maven2/io/percy/percy-build-report-java/0.1.0/percy-build-report-java-0.1.0.jar
+java -jar percy-build-report-java.jar --version
+```
+
+Then run it with a token and a build ID:
+
 ```sh
 java -jar percy-build-report-java.jar --token <read-only or full-access project token> --build-id <build-id>
 java -jar percy-build-report-java.jar --token <token> --build-id <build-id> --zip     # one offline ZIP with the images
