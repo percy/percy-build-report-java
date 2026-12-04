@@ -23,8 +23,10 @@ the same organization they may already be available as organization secrets.
 
 ## Notes
 
-- **Maven Central needs a public repository** (the pom's SCM and license links must resolve). While the repo is
-  private, the `publish` job fails without the secrets, which is harmless.
+- **Maven Central needs a public repository** (the pom's SCM and license links must resolve).
+- **Do not publish a GitHub pre-release to hand a JAR to QA.** The release workflow runs on any published release,
+  pre-releases included, and would publish to Maven Central. Give QA a JAR built locally with `mvn -B verify`; if a
+  version name is needed, use a candidate such as `0.1.0-rc1` in a local build only.
 - Source, Javadoc and GPG signing live in the `release` profile (`mvn deploy -Prelease`), so normal builds and CI do
   not need a GPG key.
 - Maven is pinned to 3.9.16 in the publish job: the runner's default (3.10.0) produces a bundle Central rejects.

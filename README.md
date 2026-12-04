@@ -1,5 +1,8 @@
 # percy-build-report-java
 
+[![Maven Central](https://img.shields.io/maven-central/v/io.percy/percy-build-report-java)](https://central.sonatype.com/artifact/io.percy/percy-build-report-java)
+![Test](https://github.com/percy/percy-build-report-java/workflows/Test/badge.svg)
+
 Generates a standalone **HTML report** for a [Percy](https://percy.io) build: what changed, what is new, what is
 missing, and what was approved. It calls the Percy API directly, so it needs **only Java 17+**. No Node.js, no
 Percy CLI, no other downloads.
@@ -72,10 +75,19 @@ report actually shows are downloaded; unchanged snapshots have none.
 
 ## In a pipeline
 
+The pipeline needs Java 17+ and the JAR (see [Quick start](#quick-start)). Run the report after the Percy build has
+finished.
+
 Azure DevOps:
 
 ```yaml
+- task: JavaToolInstaller@0
+  inputs:
+    versionSpec: '17'
+    jdkArchitectureOption: x64
+    jdkSourceOption: PreInstalled
 - script: |
+    curl -fL -o percy-build-report-java.jar https://repo1.maven.org/maven2/io/percy/percy-build-report-java/0.1.0/percy-build-report-java-0.1.0.jar
     java -jar percy-build-report-java.jar $(PERCY_BUILD_ID) --zip --output $(Build.ArtifactStagingDirectory)/percy-report
   displayName: Percy build report
   env:
@@ -87,7 +99,13 @@ Azure DevOps:
 GitHub Actions:
 
 ```yaml
-- run: java -jar percy-build-report-java.jar "$BUILD_ID" --zip --output percy-report
+- uses: actions/setup-java@v4
+  with:
+    distribution: temurin
+    java-version: 17
+- run: |
+    curl -fL -o percy-build-report-java.jar https://repo1.maven.org/maven2/io/percy/percy-build-report-java/0.1.0/percy-build-report-java-0.1.0.jar
+    java -jar percy-build-report-java.jar "$BUILD_ID" --zip --output percy-report
   env:
     PERCY_TOKEN: ${{ secrets.PERCY_READ_TOKEN }}
     BUILD_ID: ${{ steps.percy.outputs.build-id }}
@@ -96,6 +114,9 @@ GitHub Actions:
     name: percy-build-report
     path: percy-report.zip
 ```
+
+`PERCY_BUILD_ID` and `steps.percy.outputs.build-id` stand for wherever your pipeline keeps the ID of the Percy build it
+just ran (the build ID is in the build's URL in Percy).
 
 ## What the report shows
 
@@ -108,6 +129,8 @@ build summary on the right.
   reviewed. It only draws the rows on screen, so thousands of snapshots stay fast.
 - **Snapshot view:** a tab per browser and width, baseline and current side by side (or one at a time), a diff overlay,
   and Percy's Visual Review Agent descriptions of each change.
+- **Percy on Automate and App Percy builds:** the viewer shows devices instead of browsers and widths: a device filter
+  grouped by OS, a searchable device switcher in the snapshot view, and a per-device table in the Missing view.
 - **Missing:** snapshots that were in the baseline but not in this build, and snapshots captured in some browsers or
   widths but not others. "View in Percy" on a snapshot missing from the build opens the dashboard's
   Missing view of this build; a screenshot missing on one device of a Percy on Automate build has no link.
@@ -117,44 +140,3 @@ build summary on the right.
 - Keyboard: `↑ ↓` list, `d` diff overlay, `← →` baseline/current, `[ ]` browser/width, `/` search, `f` hide list, `?` help.
 
 The report does not approve or reject anything; it links to Percy for that.
-
-## Testing a build
-
-For QA, build the JAR from the branch you want to test and run it against any Percy build you can read:
-
-```sh
-mvn -B verify                       # needs Java 17+; writes target/percy-build-report-java-<version>.jar
-export PERCY_TOKEN=<read-only project token>
-java -jar target/percy-build-report-java-*.jar <build-id> --output ./report
-```
-
-Or share the built JAR file directly; it has no dependencies. Check one **web** build, one **Percy on Automate**
-build and one **App Percy** build: the summary cards, the Coverage view, the Missing view, a changed snapshot
-(side by side, diff overlay, device switcher) and the `--zip` output opened offline.
-
-Do not publish a GitHub pre-release to hand a JAR to QA: the release workflow runs on any published release,
-pre-releases included, and would publish to Maven Central. If a version name is needed, use a candidate such as
-`0.1.0-rc1` in a local build only.
-
-## Build and test
-
-```sh
-mvn verify                 # needs JDK 17+
-java -jar target/percy-build-report-java-*-SNAPSHOT.jar --help
-```
-
-Releasing is described in [RELEASING.md](RELEASING.md).
-
-## Known limits
-
-- Percy on Automate builds are supported. The viewer then shows devices instead of browsers and widths: a device filter
-  grouped by OS, a searchable device switcher in the snapshot view ("Chrome [v155] · Windows 11 · 945px",
-  "Safari · iPhone 16 · iOS 18"), a per-device table in the Missing view and the device count per OS in the build
-  details. Checked against real Automate builds on a desktop browser, an iPhone and an Android phone. The link back to
-  the Automate session is not in the report.
-- "View in Percy" in a snapshot opens that snapshot in the new dashboard (the link carries the dashboard's filter code;
-  without it the dashboard opens the first snapshot). For Percy on Automate builds it also selects the device. Unchanged
-  snapshots are not in the dashboard's default list, so they link to the build.
-- Who approved is shown for the whole build ("Approved by <name> on <date>"). The Percy API does not say who approved an
-  individual snapshot, so snapshots only show that they were approved or auto-approved.
-- Very large builds produce large reports: the data grows with snapshots x browsers.
