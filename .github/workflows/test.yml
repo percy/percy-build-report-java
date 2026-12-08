@@ -22,4 +22,4 @@ jobs:
           distribution: temurin
       - run: mvn -B verify --no-transfer-progress
       - name: The JAR runs on its own
-        run: java -jar target/percy-build-report-java-*-SNAPSHOT.jar --version
+        run: java -jar "$(ls target/percy-build-report-java-*.jar | grep -v -e -sources -e -javadoc | head -n 1)" --version
