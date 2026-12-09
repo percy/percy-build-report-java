@@ -187,8 +187,9 @@ final class PercyClient {
         message = "Percy rejected the token (401). Check that the token (--token or PERCY_TOKEN) is a valid project token.";
         break;
       case 403:
-        message = "Percy refused access (403). Use a read-only or full-access project token for this build's "
-            + "project; write-only tokens cannot read builds.";
+        message = "Percy refused access (403). Either this build is not in the token's project, or the token is "
+            + "write-only. Use a read-only or full-access token for the build's project; write-only tokens cannot "
+            + "read builds.";
         break;
       case 404:
         message = "Not found (404). Check the build ID, and that the token belongs to the build's project.";

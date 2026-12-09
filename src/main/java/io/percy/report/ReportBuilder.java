@@ -167,6 +167,7 @@ final class ReportBuilder {
     long derivedChangesRequested = 0;
     long derivedRejected = 0;
     long derivedUnchanged = 0;
+    long changedCount = 0;
     long newCount = 0;
     long aiChanges = 0;
     long potentialBugs = 0;
@@ -180,6 +181,8 @@ final class ReportBuilder {
         default:
           if (ReportModel.NEW.equals(s.status())) {
             newCount++;
+          } else {
+            changedCount++;
           }
           switch (s.review()) {
             case ReportModel.REVIEW_APPROVED:
@@ -196,13 +199,17 @@ final class ReportBuilder {
               derivedUnreviewed++;
           }
       }
+      // aiChanges counts every difference the agent described. potentialBugs counts snapshots, once each, even when
+      // the same bug is flagged in several browsers, so it matches the "flagged as potential bugs" line in the report.
+      boolean flagged = false;
       for (ReportModel.ComparisonView c : s.comparisons()) {
         for (ReportModel.Change ch : c.changes()) {
           aiChanges++;
-          if (ch.isPotentialBug()) {
-            potentialBugs++;
-          }
+          flagged |= ch.isPotentialBug();
         }
+      }
+      if (flagged) {
+        potentialBugs++;
       }
     }
 
@@ -215,7 +222,7 @@ final class ReportBuilder {
     long unchanged = derivedUnchanged;
     long failedCount = Math.max(failed.size(), asLongOr(Json.get(buildResponse, "meta", "failed_snapshots_count"), 0));
 
-    return new ReportModel.Summary(views.size(), unreviewed + approved + changesRequested + rejected, unchanged, newCount,
+    return new ReportModel.Summary(views.size(), changedCount, unchanged, newCount,
         missing.size(), failedCount, unreviewed, approved, changesRequested, rejected, aiChanges, potentialBugs);
   }
 

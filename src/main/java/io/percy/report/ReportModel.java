@@ -184,9 +184,11 @@ final class ReportModel {
   }
 
   /**
-   * Headline counts. {@code changed}, {@code unchanged}, {@code approved}, {@code changesRequested} and
-   * {@code unreviewed} come from Percy's own build counts so they match the dashboard; the rest are derived.
-   * "Changed" includes changes that were approved, as in the dashboard.
+   * Headline counts, one per snapshot listed in the report. {@code changed}, {@code new}, {@code unchanged} and
+   * {@code failed} never overlap, so with {@code missing} (not in this build) they describe every snapshot once.
+   * {@code unreviewed}, {@code approved}, {@code changesRequested} and {@code rejected} cover both changed and new
+   * snapshots, because Percy reviews both. {@code aiChanges} counts every difference the agent described, across all
+   * browsers; {@code potentialBugs} counts snapshots with at least one difference flagged as a likely bug.
    */
   record Summary(long total, long changed, long unchanged, long newCount, long missing, long failed,
       long unreviewed, long approved, long changesRequested, long rejected, long aiChanges, long potentialBugs) {

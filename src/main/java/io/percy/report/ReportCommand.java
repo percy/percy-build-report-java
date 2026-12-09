@@ -264,8 +264,8 @@ final class ReportCommand {
     out.println("Report written: " + target.toAbsolutePath().normalize()
         + (opts.zip() ? "" : java.io.File.separator + "index.html"));
     out.println("  Build " + model.build.number() + ": " + sum.total() + " snapshots, " + sum.changed()
-        + " changed (" + sum.unreviewed() + " unreviewed, " + sum.approved() + " approved), " + sum.newCount()
-        + " new, " + sum.missing() + " missing, " + sum.unchanged() + " unchanged");
+        + " changed, " + sum.newCount() + " new, " + sum.missing() + " missing, " + sum.unchanged() + " unchanged ("
+        + sum.unreviewed() + " unreviewed, " + sum.approved() + " approved)");
     out.println("  Size: " + humanSize(sink.bytesWritten()) + (bundle ? " (" + imageBytes.size() + " images)" : ""));
 
     if (!failedImages.isEmpty()) {
