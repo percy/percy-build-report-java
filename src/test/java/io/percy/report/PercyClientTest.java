@@ -88,18 +88,22 @@ class PercyClientTest {
     assertEquals(40, comparisons);
   }
 
-  @Test
-  void pagesUsingLastIdAsCursorAndStopsOnShortPage() {
-    AtomicInteger calls = new AtomicInteger();
-    server.createContext("/api/v1/builds/7/snapshots", exchange -> {
+  /** Serves snapshots like Percy does: the first 30 ids above page[cursor], in id order. */
+  private void serveIds(String buildId, List<Long> ids) {
+    server.createContext("/api/v1/builds/" + buildId + "/snapshots", exchange -> {
       String q = exchange.getRequestURI().getRawQuery();
       requests.add(q);
-      int n = calls.incrementAndGet();
-      int count = n == 1 ? 30 : 4;
-      int startId = n == 1 ? 100 : 130;
+      long cursor = 0;
+      int at = q.indexOf("page%5Bcursor%5D=");
+      if (at >= 0) {
+        cursor = Long.parseLong(q.substring(at + "page%5Bcursor%5D=".length()));
+      }
       StringBuilder body = new StringBuilder("{\"data\":[");
-      for (int i = 0; i < count; i++) {
-        body.append(i == 0 ? "" : ",").append("{\"type\":\"snapshots\",\"id\":\"").append(startId + i).append("\"}");
+      int count = 0;
+      for (long id : ids) {
+        if (id > cursor && count < 30) {
+          body.append(count++ == 0 ? "" : ",").append("{\"type\":\"snapshots\",\"id\":\"").append(id).append("\"}");
+        }
       }
       body.append("],\"included\":[]}");
       byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -107,15 +111,67 @@ class PercyClientTest {
       exchange.getResponseBody().write(bytes);
       exchange.close();
     });
+  }
+
+  private List<Long> collect(String buildId, int parallelism) {
+    List<Long> seen = new ArrayList<>();
+    client().forEachSnapshotPage(buildId, page -> {
+      for (Object o : Json.list(page, "data")) {
+        seen.add(Long.parseLong(Json.str(o, "id")));
+      }
+    }, parallelism);
+    return seen;
+  }
+
+  @Test
+  void pagesUsingLastIdAsCursorAndStopsOnShortPage() {
+    List<Long> ids = new ArrayList<>();
+    for (long i = 0; i < 34; i++) {
+      ids.add(100 + i);
+    }
+    serveIds("7", ids);
     server.start();
 
-    AtomicInteger seen = new AtomicInteger();
-    client().forEachSnapshotPage("7", page -> seen.addAndGet(Json.list(page, "data").size()));
-
-    assertEquals(34, seen.get());
-    assertEquals(2, requests.size());
+    assertEquals(ids, collect("7", 1));
     assertEquals("page%5Blimit%5D=30", requests.get(0));
     assertEquals("page%5Blimit%5D=30&page%5Bcursor%5D=129", requests.get(1));
+  }
+
+  @Test
+  void parallelPagingReturnsEverySnapshotOnceInOrderWhateverTheIdSpacing() {
+    // Dense, then a long hole, then sparse, then dense again: the spacing guess is wrong at every change.
+    List<Long> ids = new ArrayList<>();
+    long id = 1000;
+    java.util.Random random = new java.util.Random(42);
+    for (int i = 0; i < 1500; i++) {
+      id += i < 400 ? 1 : i < 700 ? 1 + random.nextInt(200) : i < 705 ? 50_000 : i < 1200 ? 1 + random.nextInt(7) : 3;
+      ids.add(id);
+    }
+    serveIds("9", ids);
+    server.start();
+
+    for (int parallelism : new int[] {1, 2, 4, 8, 16}) {
+      requests.clear();
+      assertEquals(ids, collect("9", parallelism), "parallelism " + parallelism);
+    }
+  }
+
+  @Test
+  void parallelPagingHandlesBuildsEndingExactlyOnAPageBoundary() {
+    int[] totals = {30, 31, 60, 61, 90, 120, 121};
+    List<List<Long>> all = new ArrayList<>();
+    for (int total : totals) {
+      List<Long> ids = new ArrayList<>();
+      for (long i = 0; i < total; i++) {
+        ids.add(500 + i * 3);
+      }
+      all.add(ids);
+      serveIds("1" + total, ids);
+    }
+    server.start();
+    for (int i = 0; i < totals.length; i++) {
+      assertEquals(all.get(i), collect("1" + totals[i], 4), "total " + totals[i]);
+    }
   }
 
   @Test
