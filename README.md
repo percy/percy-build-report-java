@@ -134,9 +134,11 @@ build summary on the right.
 - **Missing:** snapshots that were in the baseline but not in this build, and snapshots captured in some browsers or
   widths but not others. "View in Percy" on a snapshot missing from the build opens the dashboard's
   Missing view of this build; a screenshot missing on one device of a Percy on Automate build has no link.
-- **Links** go to the new Percy dashboard. Counts for changed, unchanged, approved and unreviewed come from Percy, so
-  they match the dashboard. Note: Percy's "changed" includes new snapshots; the report lists New separately so its
-  cards add up to the total.
+- **Links** go to the new Percy dashboard. Each snapshot is counted once, so `changed`, `new`, `unchanged` and
+  `missing` never overlap. `unreviewed`, `approved`, `changesRequested` and `rejected` cover both changed and new
+  snapshots, because Percy reviews both. The dashboard header counts groups of similar diffs, so its numbers can be
+  lower on builds with repeated changes. In `report.json`, `potentialBugs` counts snapshots (one per snapshot, even
+  when several browsers flag it) and `aiChanges` counts every difference the Visual Review Agent described.
 - Keyboard: `↑ ↓` list, `d` diff overlay, `← →` baseline/current, `[ ]` browser/width, `/` search, `f` hide list, `?` help.
 
 The report does not approve or reject anything; it links to Percy for that.

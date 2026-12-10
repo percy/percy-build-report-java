@@ -207,7 +207,10 @@ class ReportBuilderTest {
     assertEquals(3, s.unchanged());
     assertEquals(2, s.unreviewed());
     assertEquals(0, s.approved());
-    assertEquals(2, s.changed(), "changed = unreviewed + approved + changes requested");
+    assertEquals(1, s.changed(), "changed counts only status changed; the new snapshot is counted in new");
+    assertEquals(2, s.unreviewed() + s.approved() + s.changesRequested() + s.rejected(),
+        "review counts cover changed and new snapshots");
+    assertEquals(s.total(), s.changed() + s.newCount() + s.unchanged() + s.failed(), "the groups do not overlap");
     assertEquals(1, s.newCount());
     assertEquals(2, s.missing(), "removed-snapshots has two entries");
     assertEquals(0, s.failed());
@@ -252,6 +255,24 @@ class ReportBuilderTest {
     assertNotNull(change.type());
     assertEquals(10, model().summary.aiChanges());
     assertEquals(0, model().summary.potentialBugs());
+  }
+
+  @Test
+  void potentialBugsCountSnapshotsNotPerBrowserFindings() throws IOException {
+    // Flag every described difference as a likely bug, in every browser. The count must be one per snapshot.
+    String raw;
+    try (InputStream in = ReportBuilderTest.class.getResourceAsStream("/fixtures/snapshots-page.json")) {
+      raw = new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\"visual_quality\":\"valid\"",
+          "\"visual_quality\":\"irregularity\"");
+    }
+    ReportBuilder b = new ReportBuilder(fixture("build.json"));
+    b.addSnapshotPage(Json.obj(Json.parse(raw)));
+    ReportModel m = b.build(fixture("removed-snapshots.json"), Json.obj(Json.parse("{\"data\":[]}")));
+
+    long snapshotsWithChanges = m.snapshots.stream().filter(sv -> sv.changeCount() > 0).count();
+    assertTrue(snapshotsWithChanges > 0);
+    assertEquals(snapshotsWithChanges, m.summary.potentialBugs(), "one per flagged snapshot");
+    assertTrue(m.summary.aiChanges() > m.summary.potentialBugs(), "aiChanges still counts every difference");
   }
 
   @Test
