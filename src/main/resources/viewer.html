@@ -814,7 +814,15 @@ $('keysBtn').addEventListener('click', () => $('keys').showModal());
 document.addEventListener('keydown', e => {
   if ($('keys').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
-  if (typing) { if (e.key === 'Escape') { if (devOpen) { devOpen = false; renderMain(); } else e.target.blur(); } return; }
+  if (typing) {
+    if (e.key === 'Escape') { if (devOpen) { devOpen = false; renderMain(); } else e.target.blur(); }
+    // A filter dropdown keeps focus after a choice. [ and ] are not typed into it, so they still step.
+    else if ((e.key === '[' || e.key === ']') && e.target.tagName === 'SELECT') {
+      const cur = sel.kind === 'item' ? findItem(sel.key) : null;
+      if (cur && cur.kind === 'snap') { e.preventDefault(); stepCell(e.key === '[' ? -1 : 1); }
+    }
+    return;
+  }
   if (e.key === 'Escape' && devOpen) { devOpen = false; return renderMain(); }
   const it = sel.kind === 'item' ? findItem(sel.key) : null, snap = it && it.kind === 'snap' && !it.s.isNew;
   if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); step(1); }
