@@ -325,14 +325,28 @@ final class ReportCommand {
 
   // ---------------------------------------------------------------- images
 
+  /** Images are fetched in groups of this many at once, with a short pause between groups. */
+  private static final int DOWNLOAD_GROUP = 32;
+  private static final long DOWNLOAD_GAP_MS = 500;
+
   private static void downloadImages(List<String> urls, ImageDownloader.Fetcher fetcher, PrintStream err,
       Map<String, byte[]> bytesByLocalName, Map<String, String> urlToLocal, List<String> failed) {
-    final int chunk = 16;
-    ExecutorService pool = Executors.newFixedThreadPool(4);
+    // A build can have thousands of images and each request mostly waits on the network, so a group is fetched
+    // at once. The pause between groups keeps the load on Percy's image servers steady and well below a rate limit.
+    ExecutorService pool = Executors.newFixedThreadPool(DOWNLOAD_GROUP);
     try {
       int done = 0;
-      for (int from = 0; from < urls.size(); from += chunk) {
-        List<String> batch = urls.subList(from, Math.min(urls.size(), from + chunk));
+      for (int from = 0; from < urls.size(); from += DOWNLOAD_GROUP) {
+        if (from > 0) {
+          try {
+            Thread.sleep(DOWNLOAD_GAP_MS);
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            failed.addAll(urls.subList(from, urls.size()));
+            return;
+          }
+        }
+        List<String> batch = urls.subList(from, Math.min(urls.size(), from + DOWNLOAD_GROUP));
         List<Future<byte[]>> futures = new ArrayList<>();
         for (String url : batch) {
           futures.add(pool.submit(() -> fetcher.fetch(url)));
@@ -351,8 +365,11 @@ final class ReportCommand {
             failed.add(url);
           }
         }
+        int before = done;
         done += batch.size();
-        err.println("Downloaded " + done + " of " + urls.size() + " images");
+        if (done / 100 > before / 100 || done == urls.size()) {
+          err.println("Downloaded " + done + " of " + urls.size() + " images");
+        }
       }
     } finally {
       pool.shutdownNow();
